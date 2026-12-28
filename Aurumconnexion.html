@@ -1,0 +1,3142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AURUM — Simulation Minière v0.2</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Courier+Prime:wght@400;700&display=swap');
+
+:root {
+  --gold: #c9a84c;
+  --gold-light: #f0d080;
+  --gold-dark: #8a6a1a;
+  --rock: #2a2420;
+  --rock-mid: #3d3530;
+  --rock-light: #5a4f48;
+  --dirt: #6b5440;
+  --amber: #d4722a;
+  --green: #3a7d44;
+  --red: #9b2335;
+  --cream: #f5ead8;
+  --text: #e8dcc8;
+  --text-dim: #9a8870;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--rock);
+  color: var(--text);
+  font-family: 'Courier Prime', monospace;
+  min-height: 100vh;
+  background-image:
+    repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px),
+    radial-gradient(ellipse at 20% 50%, rgba(201,168,76,0.04) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 20%, rgba(90,79,72,0.3) 0%, transparent 50%);
+  overflow-x: hidden;
+}
+
+/* HEADER */
+#header {
+  background: linear-gradient(180deg, #1a1410 0%, var(--rock) 100%);
+  border-bottom: 2px solid var(--gold-dark);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+}
+
+#logo {
+  font-family: 'Playfair Display', serif;
+  font-size: 2rem;
+  font-weight: 900;
+  color: var(--gold);
+  letter-spacing: 6px;
+  text-shadow: 0 0 20px rgba(201,168,76,0.4);
+}
+#logo span { color: var(--gold-light); font-size: 0.6rem; display:block; letter-spacing: 10px; font-weight:400; }
+
+#top-stats {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+.top-stat {
+  text-align: center;
+  padding: 4px 14px;
+  border: 1px solid var(--rock-light);
+  border-radius: 2px;
+  background: rgba(0,0,0,0.3);
+}
+.top-stat .label { font-size: 0.6rem; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; }
+.top-stat .value { font-size: 1.1rem; color: var(--gold-light); font-weight: 700; }
+.top-stat .value.red { color: #e05555; }
+.top-stat .value.green { color: #5ec97a; }
+
+#day-ticker {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  text-align: right;
+}
+#btn-advance {
+  background: var(--gold-dark);
+  color: var(--cream);
+  border: none;
+  padding: 8px 18px;
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+  margin-top: 4px;
+  border-radius: 2px;
+}
+#btn-advance:hover { background: var(--gold); color: var(--rock); transform: translateY(-1px); }
+#btn-advance:active { transform: translateY(0); }
+
+/* LAYOUT */
+#game-wrapper {
+  display: grid;
+  grid-template-columns: 220px 1fr 260px;
+  grid-template-rows: 1fr;
+  height: calc(100vh - 70px);
+  gap: 0;
+}
+
+/* LEFT PANEL — NAV */
+#left-panel {
+  background: linear-gradient(180deg, #1c1814 0%, #221e1a 100%);
+  border-right: 1px solid var(--rock-light);
+  padding: 16px 0;
+  overflow-y: auto;
+}
+
+.nav-section { margin-bottom: 4px; }
+.nav-label {
+  font-size: 0.55rem;
+  color: var(--text-dim);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  padding: 10px 16px 4px;
+}
+.nav-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: var(--text);
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.85rem;
+  padding: 9px 16px;
+  cursor: pointer;
+  transition: all 0.15s;
+  border-left: 3px solid transparent;
+  letter-spacing: 1px;
+}
+.nav-btn:hover { background: rgba(201,168,76,0.07); color: var(--gold-light); border-left-color: var(--gold-dark); }
+.nav-btn.active { background: rgba(201,168,76,0.12); color: var(--gold); border-left-color: var(--gold); }
+.nav-btn .icon { margin-right: 8px; font-size: 1rem; }
+
+/* CENTER PANEL */
+#center-panel {
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--rock);
+}
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+.panel-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.6rem;
+  color: var(--gold);
+  margin-bottom: 4px;
+  letter-spacing: 2px;
+}
+.panel-subtitle { font-size: 0.7rem; color: var(--text-dim); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 20px; }
+
+/* CARDS */
+.card {
+  background: var(--rock-mid);
+  border: 1px solid var(--rock-light);
+  border-radius: 3px;
+  padding: 16px;
+  margin-bottom: 12px;
+  position: relative;
+  overflow: hidden;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold-dark), transparent);
+}
+.card-title { font-size: 0.9rem; color: var(--gold-light); font-weight: 700; margin-bottom: 8px; letter-spacing: 1px; }
+.card-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.card-row .lbl { font-size: 0.75rem; color: var(--text-dim); }
+.card-row .val { font-size: 0.85rem; color: var(--text); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+/* PROGRESS BAR */
+.bar-wrap { background: var(--rock); border-radius: 2px; height: 8px; overflow: hidden; margin-top: 4px; }
+.bar-fill { height: 100%; border-radius: 2px; transition: width 0.4s ease; }
+.bar-gold { background: linear-gradient(90deg, var(--gold-dark), var(--gold)); }
+.bar-green { background: linear-gradient(90deg, #2a5c32, var(--green)); }
+.bar-red { background: linear-gradient(90deg, #6b1520, var(--red)); }
+.bar-blue { background: linear-gradient(90deg, #1a3a5c, #2a6aac); }
+
+/* BUTTONS */
+.btn {
+  background: var(--rock-light);
+  color: var(--text);
+  border: 1px solid rgba(201,168,76,0.2);
+  padding: 7px 14px;
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.15s;
+  border-radius: 2px;
+  letter-spacing: 1px;
+}
+.btn:hover { background: var(--gold-dark); color: var(--cream); border-color: var(--gold-dark); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-gold { background: var(--gold-dark); color: var(--cream); border-color: var(--gold); }
+.btn-gold:hover { background: var(--gold); color: var(--rock); }
+.btn-red { background: var(--red); color: white; border-color: #c0394a; }
+.btn-red:hover { background: #c0394a; }
+.btn-green { background: var(--green); color: white; border-color: #4a9d58; }
+.btn-green:hover { background: #4a9d58; }
+
+/* SHOP ITEM */
+.shop-item {
+  background: var(--rock-mid);
+  border: 1px solid var(--rock-light);
+  border-radius: 3px;
+  padding: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 10px;
+  transition: border-color 0.2s;
+}
+.shop-item:hover { border-color: var(--gold-dark); }
+.shop-icon { font-size: 2.2rem; width: 48px; text-align: center; flex-shrink: 0; }
+.shop-info { flex: 1; }
+.shop-name { font-size: 0.9rem; color: var(--gold-light); font-weight: 700; margin-bottom: 4px; }
+.shop-desc { font-size: 0.72rem; color: var(--text-dim); margin-bottom: 8px; line-height: 1.4; }
+.shop-prices { display: flex; gap: 10px; flex-wrap: wrap; }
+.price-tag {
+  font-size: 0.7rem;
+  padding: 2px 8px;
+  border-radius: 2px;
+  border: 1px solid;
+}
+.price-buy { color: var(--gold-light); border-color: var(--gold-dark); background: rgba(201,168,76,0.08); }
+.price-rent { color: #7ec8e3; border-color: #3a7090; background: rgba(58,112,144,0.12); }
+
+/* STAFF CARD */
+.staff-card {
+  background: var(--rock-mid);
+  border: 1px solid var(--rock-light);
+  border-radius: 3px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+.staff-name { font-size: 0.9rem; color: var(--cream); font-weight: 700; }
+.staff-role { font-size: 0.65rem; color: var(--gold); letter-spacing: 2px; text-transform: uppercase; }
+.staff-stats { display: flex; gap: 16px; margin-top: 8px; flex-wrap: wrap; }
+.staff-stat { font-size: 0.72rem; color: var(--text-dim); }
+.staff-stat span { color: var(--text); }
+
+/* LOG */
+#event-log {
+  background: linear-gradient(180deg, #1c1814 0%, #221e1a 100%);
+  border-left: 1px solid var(--rock-light);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+#log-header {
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--rock-light);
+  font-size: 0.6rem;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+#log-entries {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+.log-entry {
+  padding: 6px 8px;
+  border-radius: 2px;
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  border-left: 2px solid;
+  animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn { from { opacity:0; transform: translateX(10px); } to { opacity:1; transform: translateX(0); } }
+.log-info { border-color: var(--rock-light); color: var(--text-dim); background: rgba(0,0,0,0.2); }
+.log-gold { border-color: var(--gold); color: var(--gold-light); background: rgba(201,168,76,0.08); }
+.log-bad { border-color: var(--red); color: #e08888; background: rgba(155,35,53,0.1); }
+.log-good { border-color: var(--green); color: #7ed48a; background: rgba(58,125,68,0.1); }
+.log-day { border-color: var(--amber); color: var(--amber); background: rgba(212,114,42,0.1); font-weight:700; }
+
+.log-time { opacity: 0.5; margin-right: 6px; }
+
+/* MINE VISUAL */
+#mine-visual {
+  background: #0f0c0a;
+  border: 1px solid var(--rock-light);
+  border-radius: 3px;
+  padding: 16px;
+  margin-bottom: 16px;
+  min-height: 120px;
+  position: relative;
+  overflow: hidden;
+}
+.mine-layer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+}
+.mine-layer-label { color: var(--text-dim); width: 70px; flex-shrink: 0; }
+.mine-blocks { display: flex; gap: 3px; flex-wrap: wrap; }
+.mine-block {
+  width: 16px; height: 16px;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: transform 0.1s;
+  position: relative;
+}
+.mine-block:hover { transform: scale(1.2); }
+.block-empty { background: #1a1510; border: 1px solid #2a2520; }
+.block-dirt { background: #4a3820; border: 1px solid #5a4830; }
+.block-ore { background: linear-gradient(135deg, #5a4020, #8a6030); border: 1px solid var(--gold-dark); }
+.block-gold { background: linear-gradient(135deg, var(--gold-dark), var(--gold)); border: 1px solid var(--gold-light); box-shadow: 0 0 4px rgba(201,168,76,0.4); }
+.block-depleted { background: #2a2520; border: 1px dashed #3a3530; }
+
+/* NOTIFICATIONS */
+#notif-area {
+  position: fixed;
+  top: 80px;
+  right: 20px;
+  z-index: 200;
+  width: 260px;
+}
+.notif {
+  background: var(--rock-mid);
+  border: 1px solid;
+  border-radius: 3px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  font-size: 0.78rem;
+  animation: slideIn 0.3s ease;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+}
+@keyframes slideIn { from { opacity:0; transform: translateX(20px); } to { opacity:1; transform: translateX(0); } }
+.notif-gold { border-color: var(--gold); color: var(--gold-light); }
+.notif-bad { border-color: var(--red); color: #e08888; }
+.notif-good { border-color: var(--green); color: #7ed48a; }
+
+/* MARKET */
+.market-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--rock-mid);
+  border: 1px solid var(--rock-light);
+  border-radius: 3px;
+  margin-bottom: 8px;
+  gap: 12px;
+}
+.market-item-name { font-size: 0.85rem; color: var(--text); flex: 1; }
+.market-qty { font-size: 0.75rem; color: var(--text-dim); width: 60px; text-align: center; }
+.market-price { font-size: 0.85rem; color: var(--gold); width: 80px; text-align: right; }
+.market-trend { font-size: 0.75rem; width: 40px; text-align: center; }
+.trend-up { color: #5ec97a; }
+.trend-dn { color: #e05555; }
+
+/* TABS */
+.tabs { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 1px solid var(--rock-light); }
+.tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 8px 16px;
+  color: var(--text-dim);
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.78rem;
+  cursor: pointer;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  transition: all 0.15s;
+  margin-bottom: -1px;
+}
+.tab:hover { color: var(--gold-light); }
+.tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* TOOLTIPS */
+.tooltip-wrap { position: relative; display: inline-block; }
+.tooltip-text {
+  visibility: hidden;
+  background: #0f0c0a;
+  color: var(--cream);
+  font-size: 0.7rem;
+  border: 1px solid var(--gold-dark);
+  border-radius: 2px;
+  padding: 6px 10px;
+  position: absolute;
+  z-index: 300;
+  bottom: 125%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+}
+.tooltip-wrap:hover .tooltip-text { visibility: visible; }
+
+/* SITE PURCHASE */
+.site-card {
+  background: var(--rock-mid);
+  border: 1px solid var(--rock-light);
+  border-radius: 3px;
+  padding: 18px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.site-card:hover { border-color: var(--gold-dark); background: #3d3730; }
+.site-card.owned { border-color: var(--green); }
+.site-card.locked { opacity: 0.5; cursor: not-allowed; }
+.site-name { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--gold-light); margin-bottom: 4px; }
+.site-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.badge {
+  font-size: 0.6rem;
+  padding: 2px 7px;
+  border-radius: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.badge-gold { background: rgba(201,168,76,0.15); color: var(--gold); border: 1px solid var(--gold-dark); }
+.badge-silver { background: rgba(150,150,170,0.15); color: #aab0c4; border: 1px solid #606880; }
+.badge-copper { background: rgba(180,100,50,0.15); color: #c87840; border: 1px solid #885030; }
+.badge-deep { background: rgba(50,50,90,0.2); color: #8080cc; border: 1px solid #404090; }
+
+/* TOOLTIP IMPROVED */
+.tooltip-wrap { position: relative; display: inline-flex; align-items: center; }
+.tt {
+  visibility: hidden; opacity: 0;
+  background: #0d0b08; color: var(--cream);
+  font-size: 0.7rem; border: 1px solid var(--gold-dark); border-radius: 2px;
+  padding: 7px 11px; position: absolute; z-index: 400;
+  bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.6); line-height: 1.5;
+  pointer-events: none; transition: opacity 0.15s;
+  max-width: 180px; white-space: normal; text-align: center; min-width: 110px;
+}
+.tt::after {
+  content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 5px solid transparent; border-top-color: var(--gold-dark);
+}
+.tooltip-wrap:hover .tt { visibility: visible; opacity: 1; }
+
+/* RENTABILITY BADGE */
+.rentability-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 12px;
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; border: 1px solid;
+}
+.rent-positive { color: #5ec97a; border-color: #3a7d44; background: rgba(58,125,68,0.12); }
+.rent-negative { color: #e05555; border-color: #9b2335; background: rgba(155,35,53,0.12); }
+.rent-neutral  { color: var(--text-dim); border-color: var(--rock-light); background: rgba(0,0,0,0.2); }
+
+/* SAVE TOAST */
+#save-toast {
+  position: fixed; bottom: 20px; left: 50%;
+  transform: translateX(-50%) translateY(60px);
+  background: var(--rock-mid); border: 1px solid var(--gold-dark);
+  color: var(--gold-light); font-size: 0.75rem; padding: 8px 20px;
+  border-radius: 20px; z-index: 300; transition: transform 0.3s ease; letter-spacing: 1px;
+}
+#save-toast.show { transform: translateX(-50%) translateY(0); }
+
+/* KEYBOARD HINT */
+#kbd-hint { position: fixed; bottom: 20px; right: 20px; font-size: 0.6rem; color: var(--text-dim); letter-spacing: 2px; opacity: 0.5; pointer-events: none; }
+kbd { background: var(--rock-mid); border: 1px solid var(--rock-light); border-radius: 3px; padding: 1px 5px; font-family: 'Courier Prime', monospace; font-size: 0.65rem; color: var(--text-dim); }
+
+/* VERSION BADGE */
+#version-badge { font-size: 0.55rem; color: var(--gold-dark); letter-spacing: 2px; border: 1px solid var(--gold-dark); padding: 2px 6px; border-radius: 2px; margin-top: 2px; display: inline-block; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--rock); }
+::-webkit-scrollbar-thumb { background: var(--rock-light); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--gold-dark); }
+
+/* INTRO */
+#intro-overlay {
+  position: fixed;
+  inset: 0;
+  background: #0a0806;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+#intro-overlay h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: 4rem;
+  color: var(--gold);
+  letter-spacing: 12px;
+  text-shadow: 0 0 40px rgba(201,168,76,0.5);
+  animation: glow 2s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  from { text-shadow: 0 0 20px rgba(201,168,76,0.3); }
+  to { text-shadow: 0 0 60px rgba(201,168,76,0.7), 0 0 100px rgba(201,168,76,0.3); }
+}
+#intro-overlay p { color: var(--text-dim); letter-spacing: 4px; font-size: 0.85rem; text-align: center; max-width: 400px; line-height: 2; }
+#intro-overlay .tagline { color: var(--gold-light); font-size: 0.75rem; letter-spacing: 6px; text-transform: uppercase; }
+#btn-start {
+  background: var(--gold-dark);
+  color: var(--cream);
+  border: 2px solid var(--gold);
+  padding: 14px 40px;
+  font-family: 'Courier Prime', monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 4px;
+  cursor: pointer;
+  text-transform: uppercase;
+  margin-top: 20px;
+  transition: all 0.2s;
+}
+#btn-start:hover { background: var(--gold); color: var(--rock); transform: scale(1.03); }
+
+.separator {
+  width: 200px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-dark), transparent);
+  margin: 10px 0;
+}
+
+/* Modal */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 500;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--rock-mid);
+  border: 1px solid var(--gold-dark);
+  border-radius: 4px;
+  padding: 24px;
+  max-width: 440px;
+  width: 90%;
+  position: relative;
+}
+.modal h3 { font-family: 'Playfair Display', serif; font-size: 1.3rem; color: var(--gold); margin-bottom: 12px; }
+.modal p { font-size: 0.8rem; color: var(--text-dim); line-height: 1.6; margin-bottom: 14px; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.modal-close { position: absolute; top: 12px; right: 14px; background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 1.2rem; }
+
+/* highlight */
+.highlight-gold { color: var(--gold); }
+.highlight-green { color: #5ec97a; }
+.highlight-red { color: #e05555; }
+
+input[type="number"] {
+  background: var(--rock);
+  border: 1px solid var(--rock-light);
+  color: var(--text);
+  padding: 6px 10px;
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.85rem;
+  border-radius: 2px;
+  width: 80px;
+  text-align: center;
+}
+input[type="number"]:focus { outline: none; border-color: var(--gold-dark); }
+
+/* MENU PRINCIPAL */
+#intro-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(135deg, #0f0c0a 0%, #1a1410 50%, #0f0c0a 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 500;
+  opacity: 1;
+  transition: opacity 0.8s ease;
+}
+#intro-overlay.hidden { opacity: 0; pointer-events: none; }
+
+.intro-container {
+  text-align: center;
+  max-width: 500px;
+}
+
+.intro-container .tagline {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.intro-container h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: 4rem;
+  font-weight: 900;
+  color: var(--gold);
+  letter-spacing: 8px;
+  text-shadow: 0 0 40px rgba(201,168,76,0.6);
+  margin-bottom: 10px;
+}
+
+.intro-container .separator {
+  width: 100px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  margin: 20px auto;
+}
+
+.intro-container p {
+  font-size: 0.95rem;
+  color: var(--text-dim);
+  line-height: 1.6;
+  margin-bottom: 30px;
+}
+
+.intro-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.intro-buttons button {
+  padding: 12px 32px;
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+#btn-continue {
+  background: var(--gold);
+  color: var(--rock);
+  border: 2px solid var(--gold);
+}
+
+#btn-continue:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(201,168,76,0.4);
+}
+
+#btn-new-game {
+  background: transparent;
+  color: var(--gold-light);
+  border: 2px solid var(--gold-dark);
+}
+
+#btn-new-game:hover {
+  background: rgba(201,168,76,0.1);
+  border-color: var(--gold);
+}
+
+.save-info {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rock-light);
+}
+
+.save-info .save-detail {
+  margin: 6px 0;
+  color: var(--text);
+}
+
+.save-info .save-detail strong {
+  color: var(--gold-light);
+}
+
+/* MENU DE PAUSE */
+#pause-menu {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.85);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 300;
+  backdrop-filter: blur(4px);
+}
+
+#pause-menu.open {
+  display: flex;
+}
+
+.pause-container {
+  background: var(--rock-mid);
+  border: 2px solid var(--gold-dark);
+  border-radius: 4px;
+  padding: 40px;
+  max-width: 400px;
+  text-align: center;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.8);
+}
+
+.pause-container h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 2rem;
+  color: var(--gold);
+  margin-bottom: 20px;
+  letter-spacing: 2px;
+}
+
+.pause-stats {
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--rock-light);
+  border-radius: 3px;
+  padding: 16px;
+  margin-bottom: 24px;
+  text-align: left;
+}
+
+.pause-stat-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 0.85rem;
+}
+
+.pause-stat-row .label {
+  color: var(--text-dim);
+}
+
+.pause-stat-row .value {
+  color: var(--gold-light);
+  font-weight: 700;
+}
+
+.pause-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pause-buttons button {
+  padding: 10px 20px;
+  font-family: 'Courier Prime', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+#btn-resume {
+  background: var(--gold-dark);
+  color: var(--cream);
+  border: 1px solid var(--gold);
+}
+
+#btn-resume:hover {
+  background: var(--gold);
+  color: var(--rock);
+}
+
+#btn-save-manual {
+  background: var(--green);
+  color: white;
+  border: 1px solid #4a9d58;
+}
+
+#btn-save-manual:hover {
+  background: #4a9d58;
+}
+
+#btn-menu {
+  background: var(--red);
+  color: white;
+  border: 1px solid #c0394a;
+}
+
+#btn-menu:hover {
+  background: #c0394a;
+}
+
+.pause-hint {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rock-light);
+}
+
+/* INDICATEUR DE SAUVEGARDE */
+#save-indicator {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: 250;
+}
+
+#save-indicator.saving {
+  opacity: 1;
+  color: var(--gold);
+}
+
+</style>
+</head>
+<body>
+
+<!-- MENU PRINCIPAL -->
+<div id="intro-overlay">
+  <div class="intro-container">
+    <div class="tagline">simulation minière</div>
+    <h1>AURUM</h1>
+    <div class="separator"></div>
+    <p>Acquérez des sites, déployez vos engins,<br>engagez vos équipes.<br>L'or ne s'extrait pas tout seul.</p>
+    <div class="intro-buttons">
+      <button id="btn-continue" style="display:none;" onclick="resumeGame()">⛏ Continuer l'aventure</button>
+      <button id="btn-start" onclick="startNewGame()">⛏ Nouvelle partie</button>
+      <button id="btn-new-game" style="display:none;" onclick="confirmNewGame()">🔄 Nouvelle aventure</button>
+      <button id="btn-account" onclick="openAuth()">👤 Compte / Connexion</button>
+      <div id="auth-status" style="font-size:0.75rem; color:var(--text-dim); margin-top:2px;"></div>
+    </div>
+    <div id="save-info" class="save-info" style="display:none;">
+      <div class="save-detail">Partie en cours détectée</div>
+      <div class="save-detail">Jour: <strong id="save-day">1</strong></div>
+      <div class="save-detail">Trésorerie: <strong id="save-cash">$0</strong></div>
+      <div class="save-detail">Sauvegardée: <strong id="save-time">—</strong></div>
+    </div>
+  </div>
+</div>
+
+<!-- COMPTE : CONNEXION / INSCRIPTION -->
+<div id="auth-overlay" style="display:none;">
+  <div class="auth-box">
+    <div class="auth-tabs" id="auth-tabs"></div>
+    <h2 id="auth-title" style="color:var(--gold); margin:6px 0;"></h2>
+    <div id="auth-body"></div>
+    <div id="auth-msg" role="alert" aria-live="polite"></div>
+    <button class="btn" onclick="closeAuth()">← Retour au menu</button>
+  </div>
+</div>
+
+<!-- MENU DE PAUSE -->
+<div id="pause-menu">
+  <div class="pause-container">
+    <h2>⏸ PAUSE</h2>
+    <div class="pause-stats">
+      <div class="pause-stat-row">
+        <span class="label">Jour actuel:</span>
+        <span class="value" id="pause-day">1</span>
+      </div>
+      <div class="pause-stat-row">
+        <span class="label">Trésorerie:</span>
+        <span class="value" id="pause-cash">$0</span>
+      </div>
+      <div class="pause-stat-row">
+        <span class="label">Temps de session:</span>
+        <span class="value" id="pause-session">0 min</span>
+      </div>
+      <div class="pause-stat-row">
+        <span class="label">Or total extrait:</span>
+        <span class="value" id="pause-gold-total">0 g</span>
+      </div>
+    </div>
+    <div class="pause-buttons">
+      <button id="btn-resume" onclick="resumePause()">▶ Reprendre</button>
+      <button id="btn-save-manual" onclick="manualSave()">💾 Sauvegarder</button>
+      <button id="btn-menu" onclick="returnToMenu()">🏠 Retour au menu</button>
+    </div>
+    <div class="pause-hint">Appuyez sur <kbd>Échap</kbd> pour reprendre</div>
+  </div>
+</div>
+
+<!-- INDICATEUR DE SAUVEGARDE -->
+<div id="save-indicator">💾 Sauvegarde...</div>
+
+<!-- NOTIFICATIONS -->
+<div id="notif-area"></div>
+
+<!-- HEADER -->
+<div id="header">
+  <div id="logo">AURUM<span>simulation minière</span><div id="version-badge">V.0.6 — TUTO & TESTS</div></div>
+  <div id="top-stats">
+    <div class="top-stat" onclick="showPanel('objectives')" style="cursor:pointer;" title="Voir les objectifs">
+      <div class="label">Niveau</div>
+      <div class="value highlight-gold" id="stat-level">1</div>
+      <div class="bar-wrap"><div class="bar-fill bar-gold" id="bar-level" style="width:0%"></div></div>
+    </div>
+    <div class="top-stat" onclick="showPanel('extensions')" style="cursor:pointer;" title="Boutique d'extensions">
+      <div class="label">Diamants</div>
+      <div class="value" id="stat-diamonds">💎 0</div>
+    </div>
+    <div class="top-stat">
+      <div class="label">Trésorerie</div>
+      <div class="value" id="stat-cash">$50,000</div>
+    </div>
+    <div class="top-stat">
+      <div class="label">Or stocké</div>
+      <div class="value highlight-gold" id="stat-gold">0 g</div>
+    </div>
+    <div class="top-stat">
+      <div class="label">Minerai brut</div>
+      <div class="value" id="stat-ore">0 kg</div>
+    </div>
+    <div class="top-stat">
+      <div class="label">Lingots</div>
+      <div class="value highlight-gold" id="stat-ingots">0</div>
+    </div>
+    <div class="top-stat">
+      <div class="label">Personnel</div>
+      <div class="value" id="stat-staff">0</div>
+    </div>
+    <div class="top-stat">
+      <div class="label">Profit est./j</div>
+      <div class="value" id="stat-income">$0</div>
+    </div>
+    <div class="top-stat" style="border-color:transparent; background:none; padding:4px 8px;">
+      <div class="label">Rentabilité</div>
+      <div id="stat-rentability" class="rentability-badge rent-neutral">— N/A</div>
+    </div>
+  </div>
+  <div style="text-align:right;">
+    <div id="day-ticker">Jour <span id="stat-day">1</span> — Semaine <span id="stat-week">1</span></div>
+    <button id="btn-advance" onclick="advanceDay()">⏩ Jour suivant</button>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div id="game-wrapper">
+
+  <!-- LEFT NAV -->
+  <div id="left-panel">
+    <div class="nav-section">
+      <div class="nav-label">Opérations</div>
+      <button class="nav-btn active" onclick="showPanel('dashboard')"><span class="icon">📊</span>Tableau de bord</button>
+      <button class="nav-btn" onclick="showPanel('mine')"><span class="icon">⛏</span>Site minier</button>
+      <button class="nav-btn" onclick="showPanel('processing')"><span class="icon">⚙️</span>Traitement</button>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Gestion</div>
+      <button class="nav-btn" onclick="showPanel('equipment')"><span class="icon">🚜</span>Équipements</button>
+      <button class="nav-btn" onclick="showPanel('staff')"><span class="icon">👷</span>Personnel</button>
+      <button class="nav-btn" onclick="showPanel('market')"><span class="icon">📈</span>Marché</button>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Expansion</div>
+      <button class="nav-btn" onclick="showPanel('objectives')"><span class="icon">🎯</span>Objectifs</button>
+      <button class="nav-btn" onclick="showPanel('extensions')"><span class="icon">💎</span>Extensions</button>
+      <button class="nav-btn" onclick="showPanel('invest')"><span class="icon">🏗️</span>Investissements</button>
+      <button class="nav-btn" onclick="showPanel('stats')"><span class="icon">📊</span>Statistiques</button>
+      <button class="nav-btn" onclick="showPanel('contracts')"><span class="icon">📜</span>Contrats</button>
+      <button class="nav-btn" onclick="showPanel('guide')"><span class="icon">📖</span>Guide</button>
+      <button class="nav-btn" onclick="showPanel('sites')"><span class="icon">🗺️</span>Sites disponibles</button>
+      <button class="nav-btn" onclick="showPanel('research')"><span class="icon">🔬</span>Recherche</button>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Finance</div>
+      <button class="nav-btn" onclick="showPanel('finances')"><span class="icon">💰</span>Finances</button>
+    </div>
+    <div class="nav-section" style="margin-top: 20px; border-top: 1px solid var(--rock-light); padding-top: 10px;">
+      <button class="nav-btn" onclick="returnToMenu()" style="color: var(--red);"><span class="icon">🏠</span>Menu Principal</button>
+    </div>
+  </div>
+
+  <!-- CENTER PANEL -->
+  <div id="center-panel">
+
+    <!-- DASHBOARD -->
+    <div id="panel-dashboard" class="panel active">
+      <div class="panel-title">Tableau de bord</div>
+      <div class="panel-subtitle">Vue générale des opérations</div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">💰 Trésorerie</div>
+          <div style="font-size:1.4rem; color:var(--gold-light); margin:6px 0;" id="dash-cash">$50,000</div>
+          <div class="card-row"><span class="lbl">Dépenses/jour</span><span class="val red" id="dash-costs">$0</span></div>
+          <div class="card-row"><span class="lbl">Revenus/jour</span><span class="val green" id="dash-rev">$0</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">⛏ Production</div>
+          <div class="card-row"><span class="lbl">Minerai/jour</span><span class="val" id="dash-ore-rate">0 kg</span></div>
+          <div class="card-row"><span class="lbl">Or extrait/j</span><span class="val highlight-gold" id="dash-gold-rate">0 g</span></div>
+          <div class="card-row"><span class="lbl">Efficacité</span><span class="val" id="dash-efficiency">—</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">👷 Équipe</div>
+          <div class="card-row"><span class="lbl">Employés</span><span class="val" id="dash-workers">0</span></div>
+          <div class="card-row"><span class="lbl">Moral moyen</span><span class="val" id="dash-morale">—</span></div>
+          <div class="card-row"><span class="lbl">Engins actifs</span><span class="val" id="dash-machines">0</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🏔️ Sites miniers actifs</div>
+        <div id="dash-sites-list"><div style="color:var(--text-dim); font-size:0.8rem; padding:10px 0;">Aucun site acquis. Rendez-vous dans "Sites disponibles".</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📦 Stocks</div>
+        <div class="grid-3">
+          <div>
+            <div style="font-size:0.65rem; color:var(--text-dim); letter-spacing:2px; text-transform:uppercase; margin-bottom:4px;">Minerai brut</div>
+            <div style="font-size:1.1rem; color:var(--text);" id="dash-ore-stock">0 kg</div>
+            <div class="bar-wrap"><div class="bar-fill bar-gold" id="bar-ore" style="width:0%"></div></div>
+          </div>
+          <div>
+            <div style="font-size:0.65rem; color:var(--text-dim); letter-spacing:2px; text-transform:uppercase; margin-bottom:4px;">Or pépites</div>
+            <div style="font-size:1.1rem; color:var(--gold);" id="dash-gold-stock">0 g</div>
+            <div class="bar-wrap"><div class="bar-fill bar-gold" id="bar-gold" style="width:0%"></div></div>
+          </div>
+          <div>
+            <div style="font-size:0.65rem; color:var(--text-dim); letter-spacing:2px; text-transform:uppercase; margin-bottom:4px;">Lingots d'or</div>
+            <div style="font-size:1.1rem; color:var(--gold-light);" id="dash-ingot-stock">0</div>
+            <div class="bar-wrap"><div class="bar-fill bar-gold" id="bar-ingots" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Events recap -->
+      <div class="card" id="dash-events-card">
+        <div class="card-title">⚠️ Alertes & Événements récents</div>
+        <div id="dash-alerts"><div style="color:var(--text-dim); font-size:0.78rem;">Aucune alerte.</div></div>
+      </div>
+    </div>
+
+    <!-- MINE PANEL -->
+    <div id="panel-mine" class="panel">
+      <div class="panel-title">Site minier</div>
+      <div class="panel-subtitle">Extraction et supervision</div>
+      <div id="mine-no-site" style="color:var(--text-dim); font-size:0.85rem;">Vous n'avez pas encore de site minier. Achetez-en un dans "Sites disponibles".</div>
+      <div id="mine-content" style="display:none;">
+        <div id="mine-visual" style="min-height:180px;">
+          <div id="mine-layers"></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">📊 État du gisement</div>
+            <div class="card-row"><span class="lbl">Profondeur atteinte</span><span class="val" id="mine-depth">0 m</span></div>
+            <div class="card-row"><span class="lbl">Richesse estimée</span><span class="val" id="mine-richness">—</span></div>
+            <div class="card-row"><span class="lbl">Filon principal</span><span class="val" id="mine-vein">—</span></div>
+            <div>
+              <div style="font-size:0.65rem; color:var(--text-dim); margin-bottom:3px;">Épuisement du gisement</div>
+              <div class="bar-wrap"><div class="bar-fill bar-red" id="bar-depletion" style="width:5%"></div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">⚙️ Activité journalière</div>
+            <div class="card-row"><span class="lbl">Engins en service</span><span class="val" id="mine-machines">0</span></div>
+            <div class="card-row"><span class="lbl">Mineurs affectés</span><span class="val" id="mine-miners">0</span></div>
+            <div class="card-row"><span class="lbl">Extraction estimée</span><span class="val highlight-gold" id="mine-output">0 kg/j</span></div>
+            <button class="btn btn-gold" style="margin-top:10px; width:100%;" onclick="doManualExtract()">⛏ Extraction d'appoint (1×/jour)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROCESSING -->
+    <div id="panel-processing" class="panel">
+      <div class="panel-title">Traitement</div>
+      <div class="panel-subtitle">Raffinage & façonnage des métaux</div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('processing','refine')">Raffinage</button>
+        <button class="tab" onclick="switchTab('processing','forge')">Façonnage</button>
+      </div>
+      <div class="tab-content active" id="tab-refine">
+        <div class="card">
+          <div class="card-title">🔥 Convertir minerai → or pépites</div>
+          <div class="card-row"><span class="lbl">Minerai disponible</span><span class="val" id="proc-ore">0 kg</span></div>
+          <div class="card-row"><span class="lbl">Rendement actuel</span><span class="val" id="proc-yield">12%</span></div>
+          <div class="card-row"><span class="lbl">Teneur du stock</span><span class="val" id="proc-grade">—</span></div>
+          <div class="card-row"><span class="lbl">Capacité du jour</span><span class="val" id="proc-cap">—</span></div>
+          <div class="card-row"><span class="lbl">Raffineuse</span><span class="val" id="proc-need">1 raffineur</span></div>
+          <div style="margin-top:10px; display:flex; align-items:center; gap:10px;">
+            <span style="font-size:0.78rem; color:var(--text-dim);">Quantité (kg):</span>
+            <input type="number" id="refine-qty" value="10" min="1">
+            <button class="btn btn-gold" onclick="doRefine()">🔥 Raffiner</button>
+          </div>
+          <div id="refine-result" style="margin-top:8px; font-size:0.78rem; color:var(--text-dim);"></div>
+        </div>
+      </div>
+      <div class="tab-content" id="tab-forge">
+        <div class="card">
+          <div class="card-title">⚒️ Fondre pépites → lingots d'or</div>
+          <div class="card-row"><span class="lbl">Pépites disponibles</span><span class="val" id="forge-gold">0 g</span></div>
+          <div class="card-row"><span class="lbl">Or par lingot</span><span class="val">100 g</span></div>
+          <div class="card-row"><span class="lbl">Frais de fonderie</span><span class="val">$200 / lingot</span></div>
+          <div style="margin-top:10px; display:flex; align-items:center; gap:10px;">
+            <span style="font-size:0.78rem; color:var(--text-dim);">Nb lingots:</span>
+            <input type="number" id="forge-qty" value="1" min="1">
+            <button class="btn btn-gold" onclick="doForge()">⚒️ Fondre</button>
+          </div>
+          <div id="forge-result" style="margin-top:8px; font-size:0.78rem; color:var(--text-dim);"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EQUIPMENT -->
+    <div id="panel-equipment" class="panel">
+      <div class="panel-title">Équipements</div>
+      <div class="panel-subtitle">Achat, location et gestion des engins</div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('equipment','owned-eq')">Mon parc</button>
+        <button class="tab" onclick="switchTab('equipment','shop-eq')">Catalogue</button>
+      </div>
+      <div class="tab-content active" id="tab-owned-eq">
+        <div id="owned-equipment-list"><div style="color:var(--text-dim); font-size:0.8rem; padding:10px 0;">Aucun engin. Consultez le catalogue.</div></div>
+      </div>
+      <div class="tab-content" id="tab-shop-eq">
+        <div id="equipment-shop"></div>
+      </div>
+    </div>
+
+    <!-- STAFF -->
+    <div id="panel-staff" class="panel">
+      <div class="panel-title">Personnel</div>
+      <div class="panel-subtitle">Recrutement et gestion des équipes</div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('staff','my-staff')">Mon équipe</button>
+        <button class="tab" onclick="switchTab('staff','hire-staff')">Recruter</button>
+      </div>
+      <div class="tab-content active" id="tab-my-staff">
+        <div id="staff-list"><div style="color:var(--text-dim); font-size:0.8rem; padding:10px 0;">Aucun employé. Recrutez dans l'onglet "Recruter".</div></div>
+      </div>
+      <div class="tab-content" id="tab-hire-staff">
+        <div id="staff-market"></div>
+      </div>
+    </div>
+
+    <!-- MARKET -->
+    <div id="panel-market" class="panel">
+      <div class="panel-title">Marché</div>
+      <div class="panel-subtitle">Vente de métaux et matières premières</div>
+      <div class="card">
+        <div class="card-title">📈 Prix du marché (Jour <span id="market-day">1</span>)</div>
+        <div id="market-prices"></div>
+      </div>
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div class="card-title" style="margin-bottom:0;">🛒 Vendre vos ressources</div>
+          <button class="btn btn-gold" onclick="sellAll()" style="font-size:0.72rem; padding:6px 14px;">⚡ Tout vendre</button>
+        </div>
+        <div id="sell-interface"></div>
+      </div>
+    </div>
+
+    <!-- SITES -->
+    <div id="panel-sites" class="panel">
+      <div class="panel-title">Sites disponibles</div>
+      <div class="panel-subtitle">Acquisition de terrains miniers</div>
+      <div id="sites-filter" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
+      <div id="sites-list"></div>
+    </div>
+
+    <!-- RESEARCH -->
+    <div id="panel-research" class="panel">
+      <div class="panel-title">Recherche & Développement</div>
+      <div class="panel-subtitle">Améliorez vos techniques d'extraction</div>
+      <div id="research-list"></div>
+    </div>
+
+    <!-- STATISTIQUES -->
+    <div id="panel-stats" class="panel">
+      <div class="panel-title">Statistiques</div>
+      <div class="panel-subtitle">Vos 60 derniers jours : revenus, charges, profit et cours de l'or</div>
+      <div id="stats-body"></div>
+    </div>
+
+    <!-- CONTRATS -->
+    <div id="panel-contracts" class="panel">
+      <div class="panel-title">Contrats</div>
+      <div class="panel-subtitle">Commandes de livraison bien payées — disponibles dès le niveau 2</div>
+      <div id="contracts-list"></div>
+    </div>
+
+    <!-- INVESTISSEMENTS -->
+    <div id="panel-invest" class="panel">
+      <div class="panel-title">Investissements</div>
+      <div class="panel-subtitle">Améliorations du site actuel (perdues si vous le quittez) et coûts d'entretien</div>
+      <div id="invest-summary"></div>
+      <div id="invest-list"></div>
+    </div>
+
+    <!-- GUIDE -->
+    <div id="panel-guide" class="panel">
+      <div class="panel-title">Guide du jeu</div>
+      <div class="panel-subtitle">Tout comprendre sur Aurum</div>
+      <div class="card"><div class="card-title">⛏️ La boucle de jeu</div><div style="font-size:0.78rem; line-height:1.6;">
+        1. <b>Sites</b> : louez ou achetez un site minier.<br>
+        2. <b>Équipement + Personnel</b> : chaque engin demande un nombre de mineurs (ex. excavatrice = 2). Sans assez de mineurs, il ne tourne pas.<br>
+        3. <b>Jour suivant</b> (Espace) : extraction automatique du minerai.<br>
+        4. <b>Traitement</b> : raffinez (teneur × rendement, capacité limitée par jour), puis fondez des lingots de 100 g (200 $ de frais).<br>
+        5. <b>Marché</b> : vendez. Les gros volumes font baisser le cours, qui remonte ensuite.</div></div>
+      <div class="card"><div class="card-title">💰 Argent et faillite</div><div style="font-size:0.78rem; line-height:1.6;">
+        Salaires et loyers sont prélevés chaque jour. Si la caisse est vide, les charges deviennent des <b>arriérés</b> : le moral chute et le personnel démissionne. Faillite à 30 000 $ de dette ou après 5 jours d'impayés.</div></div>
+      <div class="card"><div class="card-title">🪨 Gisements</div><div style="font-size:0.78rem; line-height:1.6;">
+        Plus on extrait, plus le gisement s'épuise. La profondeur augmente la teneur en or, un filon découvert ajoute +30 %. Changez de site avec « Vendre / Quitter » dans Sites.</div></div>
+      <div class="card"><div class="card-title">🎯 Niveaux, 💎 diamants, extensions</div><div style="font-size:0.78rem; line-height:1.6;">
+        Accomplissez les 10 objectifs d'un niveau pour passer au suivant (30 niveaux). Chaque niveau débloque du contenu. Les diamants gagnés sont permanents et s'échangent dans <b>Extensions</b> (pays, engins, employés).</div></div>
+      <div class="card"><div class="card-title">🏗️ Investissements et entretien</div><div style="font-size:0.78rem; line-height:1.6;">
+        Le matériel acheté et le site possédé coûtent un entretien quotidien. L'onglet Investissements permet d'améliorer le site (galeries, laboratoire, sécurité) sur 5 niveaux, de plus en plus chers.</div></div>
+      <div class="card"><div class="card-title">🔍 Changer de site, 👷 personnel, 📊 statistiques</div><div style="font-size:0.78rem; line-height:1.6;">
+        À 70 % d'épuisement, un conseil s'affiche. L'onglet Sites permet de <b>prospecter</b> (payant, risqué) pour découvrir de nouveaux gisements ; vos engins et votre personnel vous suivent. Dans Investissements, formez (+1 compétence), promouvez ou récompensez vos employés : un moral sous 40 peut déclencher une grève. L'onglet Statistiques trace vos courbes.</div></div>
+      <div class="card"><div class="card-title">📜 Contrats et 🛡️ assurance</div><div style="font-size:0.78rem; line-height:1.6;">
+        Dès le niveau 2, des acheteurs proposent des livraisons de minerai ou d'or à prix majoré (+25 à +60 %). Acceptez, puis livrez avant la date limite : un contrat accepté et non honoré coûte 10 % de pénalité. L'assurance (Investissements) prend en charge les réparations contre une prime quotidienne.</div></div>
+      <div class="card"><div class="card-title">⌨️ Raccourcis</div><div style="font-size:0.78rem;">Espace : jour suivant — S : sauvegarder — Échap : menu pause</div></div>
+      <button class="btn btn-gold" onclick="startTutorial(); showPanel('dashboard');">▶ Lancer le tutoriel interactif</button>
+    </div>
+
+    <!-- EXTENSIONS -->
+    <div id="panel-extensions" class="panel">
+      <div class="panel-title">Extensions</div>
+      <div class="panel-subtitle">Dépensez vos diamants : pays, engins et employés exclusifs</div>
+      <div id="ext-summary"></div>
+      <div id="ext-list"></div>
+    </div>
+
+    <!-- OBJECTIVES -->
+    <div id="panel-objectives" class="panel">
+      <div class="panel-title">Objectifs</div>
+      <div class="panel-subtitle">Accomplissez les 10 objectifs du niveau pour passer au suivant</div>
+      <div id="obj-summary"></div>
+      <div id="obj-list"></div>
+    </div>
+
+    <!-- FINANCES -->
+    <div id="panel-finances" class="panel">
+      <div class="panel-title">Finances</div>
+      <div class="panel-subtitle">Historique des transactions</div>
+      <div class="card">
+        <div class="card-title">📋 Bilan</div>
+        <div class="grid-2">
+          <div>
+            <div class="card-row"><span class="lbl">Capital initial</span><span class="val">$50,000</span></div>
+            <div class="card-row"><span class="lbl">Trésorerie actuelle</span><span class="val highlight-gold" id="fin-cash">$50,000</span></div>
+            <div class="card-row"><span class="lbl">Revenus totaux</span><span class="val highlight-green" id="fin-revenue">$0</span></div>
+            <div class="card-row"><span class="lbl">Dépenses totales</span><span class="val highlight-red" id="fin-expenses">$0</span></div>
+          </div>
+          <div>
+            <div class="card-row"><span class="lbl">Salaires/jour</span><span class="val" id="fin-salaries">$0</span></div>
+            <div class="card-row"><span class="lbl">Loyers engins/jour</span><span class="val" id="fin-rents">$0</span></div>
+            <div class="card-row"><span class="lbl">Loyer site/jour</span><span class="val" id="fin-site-rent">$0</span></div>
+            <div class="card-row"><span class="lbl">Profit net estimé/j</span><span class="val highlight-gold" id="fin-profit">$0</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📜 Journal des transactions</div>
+        <div id="transaction-log" style="max-height:300px; overflow-y:auto;"></div>
+      </div>
+    </div>
+
+  </div><!-- end center-panel -->
+
+  <!-- EVENT LOG -->
+  <div id="event-log">
+    <div id="log-header">📡 Journal des opérations</div>
+    <div id="log-entries"></div>
+  </div>
+
+</div><!-- end game-wrapper -->
+
+<!-- SAVE TOAST -->
+<div id="save-toast">💾 Partie sauvegardée</div>
+
+<!-- KEYBOARD HINT -->
+<div id="kbd-hint"><kbd>Espace</kbd> Jour suivant &nbsp; <kbd>S</kbd> Sauvegarder</div>
+
+<!-- MODAL -->
+<div id="modal" class="modal-overlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h3 id="modal-title">Titre</h3>
+    <p id="modal-body">Corps du message</p>
+    <div class="modal-actions" id="modal-actions"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════════════
+const G = {
+  day: 1,
+  cash: 50000,
+  totalRevenue: 0,
+  totalExpenses: 0,
+
+  // Stocks
+  ore: 0,       // kg minerai brut
+  goldGrams: 0, // grammes d'or pépites
+  ingots: 0,    // lingots d'or façonnés
+
+  // Site
+  site: null,
+
+  // Equipment owned
+  equipment: [],
+  // Staff
+  staff: [],
+
+  // Research
+  research: { yieldBonus: 0, extractBonus: 0, equipEfficiency: 0 },
+  researchDone: [],
+
+  // Market prices (fluctuant)
+  prices: {
+    ore: 15,      // $/kg
+    gold: 62,     // $/g
+    ingot: 7200,  // $/lingot
+  },
+  priceTrend: { ore: 0, gold: 0, ingot: 0 },
+
+  // Pending events queue
+  alerts: [],
+
+  // Transaction history
+  transactions: [],
+};
+
+// ═══════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════
+const SITES = [
+  { id:'vallee-doree', name:'Vallée Dorée', desc:"Un petit filon superficiel, idéal pour débuter. Or fin, facile d'accès. L'argent contenu valorise le minerai vendu brut (+15 %).", badges:['badge-gold','badge-silver'], badgeLabels:['Or','Argent'], buyPrice:25000, rentPrice:800, richness:3, orePerDay:40, goldChance:0.18, grade:1.1, oreValue:1.15, maxDepth:80, icon:'⛰️', locked:false },
+  { id:'canyon-cuivre', name:'Canyon du Cuivre', desc:"Gisement de cuivre étendu : le minerai se vend très bien brut, l'or n'y est qu'en traces.", badges:['badge-copper'], badgeLabels:['Cuivre'], buyPrice:18000, rentPrice:500, richness:2, orePerDay:45, goldChance:0.08, grade:0.3, oreValue:2.6, maxDepth:60, icon:'🏔️', locked:false },
+  { id:'puits-profond', name:'Puits des Abysses', desc:"Site très profond, forte teneur en or. Exige une grosse équipe et du matériel lourd.", badges:['badge-gold','badge-deep'], badgeLabels:['Or','Profond'], buyPrice:120000, rentPrice:3000, richness:5, orePerDay:55, goldChance:0.35, grade:1.8, oreValue:1, maxDepth:200, icon:'🕳️', locked:true, unlockRevenue:60000 },
+];
+
+const EQUIPMENT_CATALOG = [
+  { id: 'pickaxe', name: 'Perforateur manuel', icon: '⛏️', desc: 'Basique mais fiable. Nécessite un mineur.', buyPrice: 2000, rentDay: 80, oreBonus: 5, efficiency: 1, workers: 1 },
+  { id: 'excavator', name: 'Mini-excavatrice', icon: '🚜', desc: 'Augmente considérablement l\'extraction.', buyPrice: 14000, rentDay: 400, oreBonus: 18, efficiency: 2, workers: 2 },
+  { id: 'drill', name: 'Foreuse industrielle', icon: '🔩', desc: 'Atteint les couches profondes rapidement.', buyPrice: 32000, rentDay: 900, oreBonus: 40, efficiency: 3, workers: 3 },
+  { id: 'refinery', name: 'Raffinerie compacte', icon: '⚗️', desc: 'Améliore le rendement de raffinage de +8%.', buyPrice: 20000, rentDay: 600, oreBonus: 0, efficiency: 0, workers: 1, type: 'processing', yieldBonus: 8 },
+  { id: 'crusher', name: 'Concasseur', icon: '⚙️', desc: 'Traite le minerai brut plus vite.', buyPrice: 9000, rentDay: 250, oreBonus: 0, efficiency: 0, workers: 1, type: 'processing', crushBonus: 1 },
+];
+
+const STAFF_POOL = [
+  { id: 's1', name: 'Marc Duval', role: 'Mineur', salary: 120, skill: 3, morale: 85, icon: '⛏️' },
+  { id: 's2', name: 'Sophie Arnaud', role: 'Raffineure', salary: 150, skill: 4, morale: 90, icon: '⚗️' },
+  { id: 's3', name: 'Bruno Leclerc', role: 'Mécanicien', salary: 140, skill: 3, morale: 80, icon: '🔧' },
+  { id: 's4', name: 'Hana Mbeki', role: 'Géologue', salary: 200, skill: 5, morale: 92, icon: '🔬' },
+  { id: 's5', name: 'Carlos Vega', role: 'Mineur', salary: 110, skill: 2, morale: 75, icon: '⛏️' },
+  { id: 's6', name: 'Isabelle Morin', role: 'Contremaître', salary: 220, skill: 5, morale: 95, icon: '📋' },
+  { id: 's7', name: 'Yves Fontaine', role: 'Mineur', salary: 115, skill: 3, morale: 78, icon: '⛏️' },
+  { id: 's8', name: 'Lena Braun', role: 'Raffineure', salary: 160, skill: 4, morale: 88, icon: '⚗️' },
+  { id: 's9', name: 'Pierre Roux', role: 'Mineur', salary: 120, skill: 3, morale: 80, icon: '⛏️' },
+  { id: 's10', name: 'Amina Diallo', role: 'Mineur', salary: 135, skill: 4, morale: 84, icon: '⛏️' },
+  { id: 's11', name: 'Tomas Novak', role: 'Mineur', salary: 105, skill: 2, morale: 72, icon: '⛏️' },
+  { id: 's12', name: 'Jules Perrin', role: 'Mineur', salary: 118, skill: 3, morale: 79, icon: '⛏️' },
+  { id: 's13', name: 'Nadia Haddad', role: 'Mineur', salary: 122, skill: 3, morale: 81, icon: '⛏️' },
+];
+
+const RESEARCH_TREE = [
+  { id: 'r1', name: 'Techniques de forage avancées', icon: '🔩', cost: 8000, effect: '+20% extraction minerai/jour', days: 5, done: false, apply: () => { G.research.extractBonus += 0.2; } },
+  { id: 'r2', name: 'Raffinage haute efficacité', icon: '⚗️', cost: 12000, effect: '+10% rendement raffinage', days: 7, done: false, apply: () => { G.research.yieldBonus += 0.1; } },
+  { id: 'r3', name: 'Maintenance préventive', icon: '🔧', cost: 6000, effect: '-30% risque panne', days: 4, done: false, apply: () => { G.research.equipEfficiency += 0.3; } },
+  { id: 'r4', name: 'Géologie profonde', icon: '🔬', cost: 20000, effect: '+15% chance découverte or', days: 10, done: false, apply: () => { G.research.goldChanceBonus = (G.research.goldChanceBonus||0) + 0.15; } },
+];
+
+let researchInProgress = null; // { id, daysLeft }  (on ne stocke JAMAIS l'objet : il contient une fonction)
+
+const BASE_PRICES = { ore: 15, gold: 62, ingot: 7200 };
+const LIQUIDITY = { ore: 2500, gold: 3000, ingot: 30 };
+let gameRunning = false;
+let saveTimer = null;
+
+function freshState() {
+  return { day:1, cash:50000, totalRevenue:0, totalExpenses:0, ore:0, oreGrade:0, oreValue:1, goldGrams:0, ingots:0, totalGold:0,
+    site:null, equipment:[], staff:[], research:{ yieldBonus:0, extractBonus:0, equipEfficiency:0, goldChanceBonus:0 }, researchDone:[],
+    prices:{ ...BASE_PRICES }, priceTrend:{ ore:0, gold:0, ingot:0 }, alerts:[], transactions:[],
+    debt:0, unpaidDays:0, manualDone:false, refinedToday:0, gameOver:false,
+    insured:false, contracts:[], carry:null, prospects:[], history:[], histPrev:0, strike:0, level:1, diamonds:0, objDone:[], completed:false,
+    stats:{ contracts:0, peakWorth:50000, streak:0, extracted:0, sales:0, sellCount:0, ingots:0, veins:0, peakCash:50000, maxDepth:0 } };
+}
+function resetGame() { Object.keys(G).forEach(k => delete G[k]); Object.assign(G, freshState()); researchInProgress = null;
+  for (let i = SITES.length - 1; i >= 0; i--) if (SITES[i].id.startsWith('prospect-')) SITES.splice(i, 1); }
+resetGame();
+
+// ═══════════════════════════════════════════════════════
+// OBJECTIFS & NIVEAUX  (V.0.4)
+// ═══════════════════════════════════════════════════════
+const MAX_LEVEL = 30;
+const UNLOCK_LEVEL = { 'canyon-cuivre':3, 'puits-profond':15, pickaxe:1, crusher:4, excavator:6, refinery:9, drill:12,
+  r1:2, r3:5, r2:8, r4:12, s7:2, s11:2, s9:3, s3:4, s10:5, s8:6, s4:7, s6:8, s12:10, s13:12 };
+function lvlReq(id) { return UNLOCK_LEVEL[id] || 1; }
+function unlocksAt(L) {
+  const n = [];
+  SITES.forEach(x => lvlReq(x.id) === L && n.push('📍 ' + x.name));
+  EQUIPMENT_CATALOG.forEach(x => lvlReq(x.id) === L && n.push('🚜 ' + x.name));
+  RESEARCH_TREE.forEach(x => lvlReq(x.id) === L && n.push('🔬 ' + x.name));
+  STAFF_POOL.forEach(x => lvlReq(x.id) === L && n.push('👷 ' + x.name + ' (' + x.role + ')'));
+  return n;
+}
+const P = (L, k, c) => Math.round(c * Math.pow(L, k));
+const OBJ_TEMPLATES = [
+  { key:'sales', min:1, label:t => `Réaliser ${fmt(t)} de ventes (cumul)`, target:L => Math.round(P(L,1.7,1500)/100)*100, cur:() => G.stats.sales },
+  { key:'ore', min:1, label:t => `Extraire ${fmtNum(t)} kg de minerai (cumul)`, target:L => P(L,1.5,120), cur:() => G.stats.extracted },
+  { key:'gold', min:1, label:t => `Raffiner ${fmtNum(t)} g d'or (cumul)`, target:L => P(L,1.6,25), cur:() => G.totalGold||0 },
+  { key:'ingot', min:1, label:t => `Fondre ${t} lingot(s) d'or`, target:L => Math.max(1, Math.round(L*1.2)), cur:() => G.stats.ingots },
+  { key:'day', min:1, label:t => `Atteindre le jour ${t}`, target:L => 3 + 4*L, cur:() => G.day },
+  { key:'staff', min:1, label:t => `Avoir ${t} employés`, target:L => Math.min(13, 1 + Math.ceil(L/3)), cur:() => G.staff.length },
+  { key:'equip', min:1, label:t => `Posséder ${t} engins`, target:L => Math.min(8, 1 + Math.ceil(L/4)), cur:() => G.equipment.length },
+  { key:'sells', min:1, label:t => `Effectuer ${t} ventes`, target:L => 2 + Math.round(L*1.5), cur:() => G.stats.sellCount },
+  { key:'depth', min:1, label:t => `Atteindre ${t} m de profondeur`, target:L => Math.min(100, 4 + 3*L), cur:() => G.stats.maxDepth },
+  { key:'cash', min:1, label:t => `Atteindre une valeur d'entreprise de ${fmt(t)}`, target:L => 50000 + 4000*L, cur:() => G.stats.peakWorth },
+  { key:'vein', min:3, max:9, label:t => `Découvrir ${t} filon d'or`, target:L => 1, cur:() => G.stats.veins },
+  { key:'streak', min:2, label:t => `Payer toutes les charges ${t} jours de suite`, target:L => Math.min(60, 2 + L), cur:() => G.stats.streak || 0 },
+  { key:'contracts', min:4, label:t => `Honorer ${t} contrat(s) de livraison`, target:L => Math.max(1, Math.ceil(L/4)), cur:() => G.stats.contracts || 0 },
+  { key:'research', min:5, label:t => `Terminer ${t} recherche(s)`, target:L => Math.min(4, Math.ceil(L/8)), cur:() => G.researchDone.length },
+];
+function getObjectives(L) {
+  const avail = OBJ_TEMPLATES.filter(t => L >= t.min && L <= (t.max || 99));
+  const start = ((L - 1) * 3) % avail.length;
+  const picked = avail.length <= 10 ? avail : Array.from({ length: 10 }, (_, i) => avail[(start + i) % avail.length]);
+  if (!picked.some(t => t.key === 'day')) picked[picked.length - 1] = OBJ_TEMPLATES.find(t => t.key === 'day');   // objectif de temps à chaque niveau
+  return picked.map(t => { const target = t.target(L); return { id: `L${L}:${t.key}`, label: t.label(target), target, cur: t.cur, reward: 1 + Math.floor(L/10) }; });
+}
+function checkObjectives() {
+  if (G.completed) return;
+  G.stats.peakCash = Math.max(G.stats.peakCash || 0, G.cash);
+  G.stats.peakWorth = Math.max(G.stats.peakWorth || 0, netWorth());
+  G.stats.maxDepth = Math.max(G.stats.maxDepth || 0, G.site ? (G.site.depth || 0) : 0);
+  const from = G.level; let bonusTotal = 0, leveled = 0;
+  while (true) {
+    const objs = getObjectives(G.level);
+    objs.forEach(o => {
+      if (!G.objDone.includes(o.id) && o.cur() >= o.target) {
+        G.objDone.push(o.id); META.diamonds += o.reward; saveMeta();
+        showNotif(`🎯 Objectif accompli ! +${o.reward} 💎`, 'gold'); addLog(`🎯 Objectif: ${o.label} (+${o.reward} 💎)`, 'gold');
+      }
+    });
+    if (!objs.every(o => G.objDone.includes(o.id))) break;
+    const bonus = 5 + G.level; META.diamonds += bonus; saveMeta(); bonusTotal += bonus; leveled++;
+    if (G.level >= MAX_LEVEL) { G.completed = true; break; }
+    G.level++;
+  }
+  if (!leveled) return;
+  const unlocks = []; for (let l = from + 1; l <= G.level; l++) unlocks.push(...unlocksAt(l));
+  addLog(G.completed ? '🏆 Tous les niveaux terminés !' : `⭐ Niveau ${G.level} atteint !`, 'gold');
+  openModal(G.completed ? '🏆 Félicitations !' : `⭐ Niveau ${G.level} !`,
+    (G.completed ? `Vous avez accompli les ${MAX_LEVEL} niveaux d'AURUM. Vous pouvez continuer en mode libre.<br><br>` : `Nouveau niveau atteint.<br><br>`)
+    + `Bonus de niveau : <strong style="color:var(--gold)">+${bonusTotal} 💎</strong>`
+    + (unlocks.length ? `<br><br><strong>Débloqué :</strong><br>${unlocks.join('<br>')}` : ''),
+    [{ label: 'Super !', cls: 'btn-gold', fn: () => {} }]);
+}
+function renderObjectives() {
+  const L = G.level, objs = getObjectives(L), done = G.completed ? 10 : objs.filter(o => G.objDone.includes(o.id)).length;
+  const next = G.completed ? [] : unlocksAt(L + 1);
+  document.getElementById('obj-summary').innerHTML = `<div class="card">
+    <div class="card-title">🎯 ${G.completed ? 'Tous les niveaux terminés !' : 'Niveau ' + L + ' / ' + MAX_LEVEL}</div>
+    <div class="card-row"><span class="lbl">Objectifs accomplis</span><span class="val highlight-gold">${done} / 10</span></div>
+    <div class="bar-wrap"><div class="bar-fill bar-gold" style="width:${done*10}%"></div></div>
+    <div class="card-row" style="margin-top:8px;"><span class="lbl">Diamants</span><span class="val">💎 ${fmtNum(META.diamonds)}</span></div>
+    <div style="font-size:0.72rem; color:var(--text-dim); margin-top:6px;">${G.completed ? '' : `Bonus de passage de niveau : +${5 + L} 💎`}${next.length ? ' — Prochain déblocage : ' + next.join(', ') : ''}</div>
+    <div style="font-size:0.7rem; color:var(--text-dim); margin-top:4px;">Les 💎 sont permanents (conservés après une faillite) et s'échangent dans l'onglet Extensions.</div>
+  </div>`;
+  document.getElementById('obj-list').innerHTML = objs.map(o => {
+    const ok = G.objDone.includes(o.id), cur = Math.min(o.target, o.cur()), pct = Math.round(cur / o.target * 100);
+    return `<div class="card"><div class="card-row"><span class="lbl">${ok ? '✅' : '⬜'} ${o.label}</span><span class="val">+${o.reward} 💎</span></div>
+      <div class="bar-wrap"><div class="bar-fill ${ok ? 'bar-green' : 'bar-gold'}" style="width:${ok ? 100 : pct}%"></div></div>
+      <div style="font-size:0.68rem; color:var(--text-dim); margin-top:3px;">${ok ? 'Accompli' : fmtNum(cur) + ' / ' + fmtNum(o.target)}</div></div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// EXTENSIONS (boutique en diamants — permanents)  V.0.5
+// ═══════════════════════════════════════════════════════
+const EXTENSIONS = [
+  { id:'ext-australie', kind:'country', icon:'🦘', name:'Australie', price:150, desc:"Immenses fosses à ciel ouvert : très gros volumes, teneur faible. Jeu centré sur les gros engins.",
+    sites:[
+      { id:'aus-pilbara', lvl:8, name:'Fosse de Pilbara', desc:"Une immense fosse à ciel ouvert : gros volume, teneur faible.", badges:['badge-gold'], badgeLabels:['Or'], buyPrice:60000, rentPrice:1500, richness:3, orePerDay:90, goldChance:0.1, grade:0.55, oreValue:1.1, maxDepth:120, icon:'🦘', locked:false },
+      { id:'aus-kalgoorlie', lvl:18, name:'Super Pit de Kalgoorlie', desc:"Une des plus grandes mines d'or du monde. Production colossale.", badges:['badge-gold','badge-deep'], badgeLabels:['Or','Profond'], buyPrice:150000, rentPrice:3500, richness:4, orePerDay:120, goldChance:0.2, grade:0.8, oreValue:1, maxDepth:200, icon:'🏜️', locked:false } ],
+    equipment:[ { id:'dumper', lvl:8, name:'Camion benne géant', icon:'🚛', desc:"Évacue un volume énorme de minerai.", buyPrice:30000, rentDay:800, oreBonus:30, efficiency:2, workers:2 } ] },
+  { id:'ext-afrique-sud', kind:'country', icon:'🌍', name:'Afrique du Sud', price:250, desc:"Mines très profondes à forte teneur, mais le matériel souffre : pannes plus fréquentes.",
+    sites:[
+      { id:'za-witwatersrand', lvl:12, name:'Witwatersrand', desc:"Le célèbre bassin aurifère. Forte teneur, matériel mis à rude épreuve.", badges:['badge-gold','badge-deep'], badgeLabels:['Or','Profond'], buyPrice:90000, rentPrice:2200, richness:4, orePerDay:50, goldChance:0.3, grade:2.4, oreValue:1, maxDepth:300, breakMult:1.5, icon:'⛏️', locked:false },
+      { id:'za-abysse', lvl:22, name:'Mine ultra-profonde', desc:"Parmi les puits les plus profonds du monde. Teneur exceptionnelle.", badges:['badge-gold','badge-deep'], badgeLabels:['Or','Profond'], buyPrice:200000, rentPrice:5000, richness:5, orePerDay:60, goldChance:0.35, grade:3.5, oreValue:1, maxDepth:400, breakMult:1.8, icon:'🕳️', locked:false } ],
+    staff:[ { id:'za-geo', lvl:12, name:'Pieter Van Wyk', role:'Géologue', salary:300, skill:5, morale:85, icon:'🧭' } ] },
+  { id:'ext-canada', kind:'country', icon:'🍁', name:'Canada (Klondike)', price:200, desc:"Filons riches mais hivers rudes : les intempéries sont fréquentes.",
+    sites:[
+      { id:'ca-klondike', lvl:6, name:'Rivière du Klondike', desc:"Terre de la ruée vers l'or. Filons fréquents, météo capricieuse.", badges:['badge-gold'], badgeLabels:['Or'], buyPrice:40000, rentPrice:1100, richness:4, orePerDay:55, goldChance:0.4, grade:1.5, oreValue:1, maxDepth:90, stormChance:0.07, icon:'🍁', locked:false },
+      { id:'ca-yukon', lvl:16, name:'Gisement du Yukon', desc:"Un gisement profond sous le gel permanent.", badges:['badge-gold','badge-deep'], badgeLabels:['Or','Profond'], buyPrice:110000, rentPrice:2800, richness:5, orePerDay:70, goldChance:0.35, grade:2.2, oreValue:1, maxDepth:150, stormChance:0.07, icon:'❄️', locked:false } ] },
+  { id:'ext-chili', kind:'country', icon:'🇨🇱', name:'Chili', price:200, desc:"Le pays du cuivre : minerai très cher vendu brut, très gros volumes, or en traces.",
+    sites:[
+      { id:'cl-atacama', lvl:7, name:"Désert d'Atacama", desc:"Plaines arides riches en cuivre. Le minerai se vend très bien brut.", badges:['badge-copper'], badgeLabels:['Cuivre'], buyPrice:55000, rentPrice:1400, richness:3, orePerDay:80, goldChance:0.1, grade:0.25, oreValue:2.8, maxDepth:150, icon:'🏜️', locked:false },
+      { id:'cl-escondida', lvl:17, name:"Fosse d'Escondida", desc:"L'une des plus grandes mines de cuivre au monde.", badges:['badge-copper','badge-deep'], badgeLabels:['Cuivre','Profond'], buyPrice:140000, rentPrice:3600, richness:4, orePerDay:130, goldChance:0.12, grade:0.3, oreValue:3.0, maxDepth:220, icon:'⛰️', locked:false } ] },
+  { id:'ext-guyane', kind:'country', icon:'🇬🇫', name:'Guyane', price:180, desc:"Or alluvial bon marché en pleine forêt, mais les pluies tropicales sont fréquentes.",
+    sites:[
+      { id:'gf-placer', lvl:5, name:'Placers de Saint-Élie', desc:"Or alluvial facile d'accès, sous la pluie presque toute l'année.", badges:['badge-gold'], badgeLabels:['Or'], buyPrice:22000, rentPrice:600, richness:3, orePerDay:50, goldChance:0.35, grade:1.0, oreValue:1, maxDepth:40, stormChance:0.08, icon:'🌴', locked:false },
+      { id:'gf-maripa', lvl:14, name:'Crique Maripa', desc:"Un filon enfoui sous la forêt dense. Teneur élevée.", badges:['badge-gold'], badgeLabels:['Or'], buyPrice:70000, rentPrice:1800, richness:4, orePerDay:65, goldChance:0.3, grade:1.7, oreValue:1, maxDepth:70, stormChance:0.08, icon:'🌧️', locked:false } ],
+    staff:[ { id:'gf-garimpeiro', lvl:5, name:'Joaquim Silva', role:'Mineur', salary:85, skill:3, morale:78, icon:'⛏️' } ] },
+  { id:'ext-laser', kind:'equip', icon:'⚡', name:'Foreuse laser', price:120, desc:"Équipement exclusif : +75 kg/jour pour 3 mineurs.",
+    equipment:[ { id:'laser-drill', lvl:14, name:'Foreuse laser', icon:'⚡', desc:"Technologie de pointe, rendement exceptionnel.", buyPrice:60000, rentDay:1600, oreBonus:75, efficiency:3, workers:3 } ] },
+  { id:'ext-chef', kind:'staff', icon:'🦺', name:'Chef de fosse Rémi Duval', price:80, desc:"Contremaître d'élite (compétence 5) : compte comme mineur et améliore l'efficacité.",
+    staff:[ { id:'chef-remi', lvl:5, name:'Rémi Duval', role:'Contremaître', salary:260, skill:5, morale:90, icon:'🦺' } ] },
+];
+const META_BASE = 'aurum_meta_v1';
+function metaKey() { return META_BASE + ':' + authEmail(); }
+function authEmail() { try { const a = JSON.parse(localStorage.getItem('aurum_auth_v1') || 'null'); return (a && a.email) || 'anon'; } catch (e) { return 'anon'; } }
+let META = { diamonds: 0, owned: [], tuto: false };   // permanent : survit aux faillites et aux nouvelles parties
+function loadMeta() {
+  META.diamonds = 0; META.owned = []; META.tuto = false;
+  try {
+    let raw = localStorage.getItem(metaKey());
+    if (!raw && authEmail() !== 'anon') { const old = localStorage.getItem(META_BASE); if (old) { localStorage.setItem(metaKey(), old); localStorage.removeItem(META_BASE); raw = old; } }
+    const m = JSON.parse(raw || 'null'); if (m) { META.diamonds = m.diamonds || 0; META.owned = m.owned || []; META.tuto = !!m.tuto; }
+  } catch (e) {}
+}
+function saveMeta() { try { localStorage.setItem(metaKey(), JSON.stringify(META)); } catch (e) {} cloudPushSoon(); }
+function removeExtensions() {
+  EXTENSIONS.forEach(x => [['sites', SITES], ['equipment', EQUIPMENT_CATALOG], ['staff', STAFF_POOL]].forEach(([k, arr]) =>
+    (x[k] || []).forEach(it => { const i = arr.findIndex(a => a.id === it.id); if (i >= 0) arr.splice(i, 1); delete UNLOCK_LEVEL[it.id]; })));
+}
+function switchAccountData() { removeExtensions(); loadMeta(); applyExtensions(); }
+function applyExtensions() {
+  EXTENSIONS.filter(x => META.owned.includes(x.id)).forEach(x => {
+    [['sites', SITES], ['equipment', EQUIPMENT_CATALOG], ['staff', STAFF_POOL]].forEach(([k, arr]) =>
+      (x[k] || []).forEach(it => { UNLOCK_LEVEL[it.id] = it.lvl || 1; if (!arr.some(a => a.id === it.id)) arr.push(it); }));
+  });
+}
+loadMeta(); applyExtensions();
+function extContents(x) {
+  const l = [];
+  (x.sites || []).forEach(i => l.push(`📍 ${i.name} (niv. ${i.lvl})`));
+  (x.equipment || []).forEach(i => l.push(`🚜 ${i.name} (niv. ${i.lvl})`));
+  (x.staff || []).forEach(i => l.push(`👷 ${i.name} — ${i.role} (niv. ${i.lvl})`));
+  return l.join('<br>');
+}
+function buyExtension(id) {
+  const x = EXTENSIONS.find(e => e.id === id);
+  if (!x || META.owned.includes(id)) return;
+  if (META.diamonds < x.price) { showNotif('💎 Diamants insuffisants', 'bad'); return; }
+  askConfirm(`${x.icon} ${x.name}`, `Acheter cette extension pour <strong style="color:var(--gold)">${x.price} 💎</strong> ?<br><br>${extContents(x)}`, () => {
+    META.diamonds -= x.price; META.owned.push(id); saveMeta(); applyExtensions();
+    addLog(`💎 Extension achetée : ${x.name}`, 'gold'); showNotif(`${x.icon} ${x.name} débloquée !`, 'gold');
+    renderExtensions(); renderSites(); renderEquipment(); renderStaff(); updateHeader();
+  }, 'Acheter', 'btn-gold');
+}
+function renderExtensions() {
+  document.getElementById('ext-summary').innerHTML = `<div class="card"><div class="card-row"><span class="lbl">Vos diamants (permanents)</span><span class="val highlight-gold">💎 ${fmtNum(META.diamonds)}</span></div>
+    <div style="font-size:0.7rem; color:var(--text-dim); margin-top:4px;">Gagnés avec les objectifs, conservés après une faillite. Les éléments achetés apparaissent dans Sites, Équipement et Personnel, selon leur niveau requis.</div></div>`;
+  const groups = [['country', '🌍 Extensions pays'], ['equip', '🚜 Engins exclusifs'], ['staff', '👷 Employés exclusifs']];
+  document.getElementById('ext-list').innerHTML = groups.map(([k, title]) => {
+    const items = EXTENSIONS.filter(x => x.kind === k);
+    if (!items.length) return '';
+    return `<div class="section-title" style="margin:14px 0 6px;">${title}</div>` + items.map(x => {
+      const own = META.owned.includes(x.id);
+      return `<div class="card"><div class="card-row"><span class="lbl" style="font-size:0.95rem;">${x.icon} <strong>${x.name}</strong></span><span class="val">${own ? '✅ Possédé' : '💎 ' + x.price}</span></div>
+        <div style="font-size:0.74rem; color:var(--text-dim); margin:4px 0;">${x.desc}</div>
+        <div style="font-size:0.72rem; margin-bottom:6px;">${extContents(x)}</div>
+        ${own ? '' : `<button class="btn btn-gold" onclick="buyExtension('${x.id}')" ${META.diamonds < x.price ? 'style="opacity:0.55"' : ''}>Acheter</button>`}</div>`;
+    }).join('');
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// SITES PAR PAYS + TUTORIEL  (V.0.6)
+// ═══════════════════════════════════════════════════════
+const COUNTRIES = { fr:['🇫🇷','France'], cl:['🇨🇱','Chili'], au:['🇦🇺','Australie'], za:['🇿🇦','Afrique du Sud'], ca:['🇨🇦','Canada'], gf:['🇬🇫','Guyane'] };
+const CMAP = { 'vallee-doree':'fr', 'puits-profond':'fr', 'canyon-cuivre':'cl' };
+let siteFilter = 'all';
+function siteCountry(id) { return CMAP[id] || (id.startsWith('aus-') ? 'au' : id.startsWith('za-') ? 'za' : id.startsWith('ca-') ? 'ca' : id.startsWith('cl-') ? 'cl' : id.startsWith('gf-') ? 'gf' : 'fr'); }
+function siteList() {
+  const order = Object.keys(COUNTRIES);
+  return [...SITES].filter(x => siteFilter === 'all' || siteCountry(x.id) === siteFilter)
+    .sort((a, b) => order.indexOf(siteCountry(a.id)) - order.indexOf(siteCountry(b.id)));
+}
+function siteHeader(x, i, arr) {
+  const c = siteCountry(x.id);
+  if (i > 0 && siteCountry(arr[i-1].id) === c) return '';
+  return `<div class="section-title" style="margin:12px 0 6px;">${COUNTRIES[c][0]} ${COUNTRIES[c][1]}</div>`;
+}
+function setSiteFilter(f) { siteFilter = f; renderSites(); }
+function renderSitesFilter() {
+  const el = document.getElementById('sites-filter'); if (!el) return;
+  const present = Object.keys(COUNTRIES).filter(c => SITES.some(x => siteCountry(x.id) === c));
+  el.innerHTML = ['all', ...present].map(c => `<button class="btn ${siteFilter === c ? 'btn-gold' : ''}" onclick="setSiteFilter('${c}')">${c === 'all' ? 'Tous' : COUNTRIES[c][0] + ' ' + COUNTRIES[c][1]}</button>`).join('') + `<button class="btn btn-gold" onclick="prospect()">🔍 Prospecter (${fmt(prospectCost())})</button>`;
+}
+
+(function () { const st = document.createElement('style');
+  st.textContent = '.tuto-glow{outline:2px solid var(--gold);animation:tutoPulse 1.1s infinite;}@keyframes tutoPulse{50%{box-shadow:0 0 14px var(--gold);}}';
+  document.head.appendChild(st); })();
+const TUTO_STEPS = [
+  { t:"Bienvenue ! Commencez par un site : ouvrez l'onglet <b>Sites</b> et louez ou achetez la Vallée Dorée.", nav:'sites', done:() => !!G.site },
+  { t:"Dans <b>Équipement › Boutique</b>, achetez un Perforateur manuel.", nav:'equipment', done:() => G.equipment.length > 0 },
+  { t:"Dans <b>Personnel › Embaucher</b>, recrutez un mineur pour faire tourner le perforateur.", nav:'staff', done:() => G.staff.some(isMiner) },
+  { t:"Cliquez sur <b>Jour suivant</b> (ou Espace) : vos mineurs extraient le minerai.", adv:true, done:() => G.stats.extracted > 0 },
+  { t:"Dans <b>Traitement</b>, raffinez votre minerai pour obtenir de l'or.", nav:'processing', done:() => (G.totalGold || 0) > 0 },
+  { t:"Dans <b>Marché</b>, vendez votre or.", nav:'market', done:() => G.stats.sellCount > 0 },
+  { t:"Ouvrez <b>Objectifs</b> : accomplissez-les pour gagner des 💎 et monter de niveau.", nav:'objectives', done:() => document.getElementById('panel-objectives').classList.contains('active') },
+];
+let tutoStep = -1;
+function tutoEl() {
+  let e = document.getElementById('tuto-bar');
+  if (!e) { e = document.createElement('div'); e.id = 'tuto-bar';
+    e.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:900;max-width:92vw;width:520px;background:rgba(20,16,8,.96);border:1px solid var(--gold);border-radius:10px;padding:10px 14px;display:none;font-size:0.8rem;box-shadow:0 4px 20px rgba(0,0,0,.6);';
+    document.body.appendChild(e); }
+  return e;
+}
+function tutoGlow(st) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('tuto-glow', !!(st && st.nav && (b.getAttribute('onclick') || '').includes("showPanel('" + st.nav + "')"))));
+  const a = document.getElementById('btn-advance'); if (a) a.classList.toggle('tuto-glow', !!(st && st.adv));
+}
+function tutoRender() {
+  if (tutoStep < 0) return;
+  const st = TUTO_STEPS[tutoStep], e = tutoEl(); e.style.display = 'block';
+  e.innerHTML = `<div style="color:var(--gold);font-size:0.68rem;margin-bottom:3px;">🎓 TUTORIEL — étape ${tutoStep + 1}/${TUTO_STEPS.length}</div>${st.t}<div style="text-align:right;margin-top:6px;"><button class="btn" onclick="tutoEnd(true)">Passer le tutoriel</button></div>`;
+  tutoGlow(st);
+}
+function startTutorial() { tutoStep = 0; tutoRender(); }
+function tutoHide() { tutoStep = -1; tutoEl().style.display = 'none'; tutoGlow(null); }
+function tutoEnd(skip) {
+  META.tuto = true; saveMeta(); tutoHide();
+  if (!skip) { showNotif('🎓 Tutoriel terminé !', 'gold'); addLog('🎓 Tutoriel terminé — bonne chance !', 'gold'); }
+}
+function tutoCheck() {
+  if (tutoStep < 0 || !gameRunning) return;
+  let ch = false;
+  while (tutoStep < TUTO_STEPS.length && TUTO_STEPS[tutoStep].done()) { tutoStep++; ch = true; }
+  if (tutoStep >= TUTO_STEPS.length) { tutoEnd(false); return; }
+  if (ch) tutoRender();
+}
+
+const UPGRADES = [
+  { id:'gal', icon:'🏗️', name:'Galeries renforcées', base:15000, desc:'+10 % de minerai extrait par niveau' },
+  { id:'lab', icon:'🔬', name:"Laboratoire d'analyse", base:20000, desc:"+8 % de teneur en or par niveau" },
+  { id:'sec', icon:'🦺', name:'Sécurité & entretien', base:10000, desc:'−12 % de risque de panne par niveau' },
+];
+function upLvl(id) { return (G.site && G.site.upgrades && G.site.upgrades[id]) || 0; }
+function upCost(u) { return u.base * Math.pow(2, upLvl(u.id)); }
+function maintenanceCost() {
+  let c = 0;
+  G.equipment.forEach(e => { if (!e.rented) c += Math.round(e.buyPrice * 0.004); });
+  if (G.site && !G.site.rented) c += Math.round(G.site.buyPrice * 0.001);
+  if (G.insured) c += insurancePremium();
+  return c;
+}
+function buyUpgrade(id) {
+  const u = UPGRADES.find(x => x.id === id);
+  if (!G.site) { showNotif("Il faut d'abord un site", 'bad'); return; }
+  if (!u || upLvl(id) >= 5) return;
+  if (!spend(upCost(u), `Amélioration : ${u.name}`)) return;
+  G.site.upgrades = G.site.upgrades || {}; G.site.upgrades[id] = upLvl(id) + 1;
+  addLog(`${u.icon} ${u.name} niveau ${upLvl(id)}`, 'good'); showNotif(`${u.icon} ${u.name} → niveau ${upLvl(id)}`, 'good');
+  renderInvest(); updateHeader();
+}
+function renderInvest() {
+  renderInvestBase();
+  document.getElementById('invest-list').innerHTML += staffCards();
+}
+function renderInvestBase() {
+  document.getElementById('invest-summary').innerHTML = `<div class="card"><div class="card-row"><span class="lbl">Entretien quotidien (matériel acheté + site possédé)</span><span class="val">${fmt(maintenanceCost())}/j</span></div></div>
+    <div class="card"><div class="card-row"><span class="lbl">🛡️ Assurance pannes — réparations prises en charge</span><span class="val">${G.insured ? '✅ Active' : 'Inactive'}</span></div>
+    <div style="font-size:0.74rem; color:var(--text-dim); margin:4px 0;">Prime : ${fmt(insurancePremium())}/jour (selon la valeur du parc d'engins)</div>
+    <button class="btn ${G.insured ? '' : 'btn-gold'}" onclick="toggleInsurance()">${G.insured ? 'Résilier' : 'Souscrire'}</button></div>`;
+  document.getElementById('invest-list').innerHTML = G.site ? UPGRADES.map(u => {
+    const l = upLvl(u.id), max = l >= 5;
+    return `<div class="card"><div class="card-row"><span class="lbl" style="font-size:0.95rem;">${u.icon} <strong>${u.name}</strong></span><span class="val">Niv. ${l} / 5</span></div>
+      <div style="font-size:0.74rem; color:var(--text-dim); margin:4px 0;">${u.desc}</div>
+      <div class="bar-wrap"><div class="bar-fill bar-gold" style="width:${l * 20}%"></div></div>
+      ${max ? '<div style="margin-top:6px;">✅ Niveau maximum</div>' : `<button class="btn btn-gold" style="margin-top:6px;" onclick="buyUpgrade('${u.id}')">Améliorer — ${fmt(upCost(u))}</button>`}</div>`;
+  }).join('') : '<div class="card">Acquérez un site pour pouvoir l\'améliorer.</div>';
+}
+
+// ═══════════════════════════════════════════════════════
+// VALEUR D'ENTREPRISE, ASSURANCE, CONTRATS
+// ═══════════════════════════════════════════════════════
+function netWorth() {   // mesure qui ne baisse pas quand on investit (contrairement à la trésorerie)
+  let w = G.cash;
+  G.equipment.forEach(e => { if (!e.rented) w += e.buyPrice * 0.7; });
+  if (G.site && !G.site.rented) w += G.site.buyPrice * 0.7;
+  if (G.site && G.site.upgrades) UPGRADES.forEach(u => { for (let l = 0; l < upLvl(u.id); l++) w += u.base * Math.pow(2, l) * 0.5; });
+  w += G.ore * G.prices.ore * (G.oreValue || 1) + G.goldGrams * G.prices.gold + G.ingots * G.prices.ingot;
+  return Math.round(w);
+}
+function insurancePremium() { return Math.round(G.equipment.reduce((a, e) => a + e.buyPrice, 0) * 0.001) + 15; }
+function toggleInsurance() {
+  G.insured = !G.insured;
+  addLog(G.insured ? '🛡️ Assurance pannes souscrite' : '🛡️ Assurance résiliée', 'info');
+  showNotif(G.insured ? '🛡️ Assurance souscrite' : 'Assurance résiliée', 'good'); renderInvest(); updateHeader();
+}
+function generateContracts() {
+  if (!G.site || G.level < 2 || G.contracts.length >= 3 || Math.random() > 0.4) return;
+  const q0 = calcOrePerDay(); if (q0 <= 0) return;
+  const gold = Math.random() < 0.45, days = 6 + Math.floor(Math.random() * 7);
+  const qty = gold ? Math.max(20, Math.round(q0 * siteGrade() * getRefineYield() * days * 0.6)) : Math.max(60, Math.round(q0 * days * 0.6));
+  G.contracts.push({ id: 'c' + G.day + '_' + Math.floor(Math.random() * 1e4), type: gold ? 'gold' : 'ore', qty, mult: Math.round((1.25 + Math.random() * 0.35) * 100) / 100, deadline: G.day + days, accepted: false });
+}
+function contractReward(c) { return Math.round(c.qty * BASE_PRICES[c.type] * c.mult * (c.type === 'ore' ? (G.oreValue || 1) : 1)); }
+function acceptContract(id) {
+  const c = G.contracts.find(x => x.id === id); if (!c) return;
+  c.accepted = true; addLog('📜 Contrat accepté — livraison avant le jour ' + c.deadline, 'info'); renderContracts();
+}
+function deliverContract(id) {
+  const c = G.contracts.find(x => x.id === id); if (!c || !c.accepted) return;
+  const stock = c.type === 'ore' ? Math.floor(G.ore) : Math.floor(G.goldGrams);
+  if (stock < c.qty) { showNotif('Stock insuffisant pour ce contrat', 'bad'); return; }
+  const reward = contractReward(c);
+  if (c.type === 'ore') G.ore -= c.qty; else G.goldGrams -= c.qty;
+  G.contracts = G.contracts.filter(x => x.id !== id);
+  earn(reward, 'Contrat honoré'); G.stats.sales += reward; G.stats.contracts++;
+  addLog(`📜 Contrat honoré : +${fmt(reward)}`, 'gold'); showNotif(`📜 Contrat honoré : +${fmt(reward)}`, 'gold');
+  renderContracts(); updateHeader();
+}
+function renderContracts() {
+  const el = document.getElementById('contracts-list');
+  if (G.level < 2) { el.innerHTML = '<div class="card">Les contrats se débloquent au niveau 2.</div>'; return; }
+  if (!G.contracts.length) { el.innerHTML = '<div class="card">Aucune offre pour le moment. De nouvelles commandes arrivent au fil des jours.</div>'; return; }
+  el.innerHTML = G.contracts.map(c => {
+    const what = c.type === 'ore' ? `${fmtNum(c.qty)} kg de minerai` : `${fmtNum(c.qty)} g d'or`, left = c.deadline - G.day;
+    const stock = c.type === 'ore' ? Math.floor(G.ore) : Math.floor(G.goldGrams);
+    return `<div class="card"><div class="card-row"><span class="lbl" style="font-size:0.95rem;">📜 <strong>Livrer ${what}</strong></span><span class="val highlight-gold">${fmt(contractReward(c))}</span></div>
+      <div style="font-size:0.74rem; color:var(--text-dim); margin:4px 0;">Prix majoré ×${c.mult} — avant le jour ${c.deadline} (${left} j) — stock : ${fmtNum(stock)}</div>
+      ${c.accepted ? `<button class="btn btn-gold" onclick="deliverContract('${c.id}')">Livrer</button>` : `<button class="btn" onclick="acceptContract('${c.id}')">Accepter</button>`}</div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// PROSPECTION, PERSONNEL, STATISTIQUES
+// ═══════════════════════════════════════════════════════
+function carryUpgrades() {
+  G.carry = {};
+  UPGRADES.forEach(u => { const l = Math.floor(upLvl(u.id) / 2); if (l > 0) G.carry[u.id] = l; });
+  if (!Object.keys(G.carry).length) G.carry = null;
+}
+function prospectCost() { return 5000 + 400 * G.level; }
+function prospect() {
+  if (!spend(prospectCost(), 'Prospection')) return;
+  const r = Math.random();
+  if (r < 0.25) { addLog('🔍 Prospection : rien de rentable trouvé', 'bad'); showNotif('🔍 Rien trouvé cette fois…', 'bad'); renderSites(); return; }
+  const L = G.level, rich = r > 0.88, copper = !rich && Math.random() < 0.25;
+  const n = (G.prospects.length ? Math.max(...G.prospects.map(p => p.num)) : 0) + 1;
+  const grade = Math.round((copper ? 0.2 + Math.random() * 0.3 : 0.7 + Math.random() * 1.3) * (1 + L / 40) * (rich ? 1.5 : 1) * 100) / 100;
+  const buy = Math.round((15000 + Math.random() * 25000) * (1 + L / 15) / 1000) * 1000, maxDepth = 60 + Math.floor(Math.random() * 120);
+  const names = ["des Pins", "du Corbeau", "de la Lune", "du Renard", "des Brumes", "de l'Aube"];
+  const site = { id:'prospect-' + n, num:n, name:(copper ? 'Veine ' : rich ? 'Filon exceptionnel ' : 'Gisement ') + names[Math.floor(Math.random() * names.length)],
+    desc: rich ? 'Un gisement exceptionnel découvert par vos géologues !' : 'Un gisement découvert lors de votre prospection.',
+    badges: copper ? ['badge-copper'] : ['badge-gold'], badgeLabels: copper ? ['Cuivre'] : ['Or'], buyPrice: buy, rentPrice: Math.round(buy / 32 / 50) * 50,
+    richness: 2 + Math.floor(Math.random() * 4), orePerDay: Math.round((40 + Math.random() * 50) * (1 + L / 60)), goldChance: Math.round((0.1 + Math.random() * 0.3) * 100) / 100,
+    grade, oreValue: copper ? 2.4 : 1, maxDepth, icon:'🧭', locked:false };
+  G.prospects.push(site); SITES.push(site);
+  while (G.prospects.length > 4) { const old = G.prospects.shift(); if (G.site && G.site.id === old.id) { G.prospects.unshift(old); break; } const i = SITES.findIndex(x => x.id === old.id); if (i >= 0) SITES.splice(i, 1); }
+  addLog(`🔍 Prospection réussie : ${site.name}`, 'gold'); showNotif(`🔍 Découverte : ${site.name} !`, 'gold'); renderSites();
+}
+function trainCost(s) { return 600 * s.skill * s.skill; }
+function trainStaff(id) {
+  const s = G.staff.find(x => x.id === id); if (!s || s.skill >= 5) return;
+  if (!spend(trainCost(s), `Formation ${s.name}`)) return;
+  s.skill++; s.salary = Math.round(s.salary * 1.12);
+  addLog(`🎓 ${s.name} formé : compétence ${s.skill}`, 'good'); showNotif(`🎓 ${s.name} : compétence ${s.skill}`, 'good'); renderInvest(); updateHeader();
+}
+function promoteStaff(id) {
+  const s = G.staff.find(x => x.id === id);
+  if (!s || s.role !== 'Mineur' || s.skill < 4 || G.staff.some(x => x.role === 'Contremaître')) return;
+  if (!spend(4000, `Promotion ${s.name}`)) return;
+  s.role = 'Contremaître'; s.icon = '🦺'; s.salary = Math.round(s.salary * 1.2);
+  addLog(`⬆️ ${s.name} promu contremaître`, 'good'); showNotif(`⬆️ ${s.name} est contremaître`, 'good'); renderInvest(); updateHeader();
+}
+function payBonus() {
+  const cost = G.staff.reduce((a, s) => a + s.salary, 0) * 2;
+  if (!spend(cost, "Prime d'équipe")) return;
+  G.staff.forEach(s => { s.morale = Math.min(100, s.morale + 15); }); G.strike = 0;
+  addLog("💶 Prime d'équipe versée (+15 moral)", 'good'); showNotif('💶 Moral en hausse', 'good'); renderInvest(); updateHeader();
+}
+function staffCards() {
+  if (!G.staff.length) return '';
+  const prime = G.staff.reduce((a, s) => a + s.salary, 0) * 2;
+  return `<div class="section-title" style="margin:14px 0 6px;">👷 Formation et motivation du personnel</div>
+    <div class="card"><div class="card-row"><span class="lbl">💶 Prime d'équipe (+15 moral, met fin à une grève)</span><span class="val">${fmt(prime)}</span></div><button class="btn btn-gold" style="margin-top:6px;" onclick="payBonus()">Verser la prime</button></div>`
+    + G.staff.map(s => {
+      const promo = s.role === 'Mineur' && s.skill >= 4 && !G.staff.some(x => x.role === 'Contremaître');
+      return `<div class="card"><div class="card-row"><span class="lbl">${s.icon} <strong>${s.name}</strong> — ${s.role} ${'⭐'.repeat(s.skill)}</span><span class="val">${fmt(s.salary)}/j · moral ${Math.round(s.morale)}</span></div>
+        ${s.skill < 5 ? `<button class="btn" onclick="trainStaff('${s.id}')">🎓 Former (+1) — ${fmt(trainCost(s))}</button>` : '<span style="font-size:0.72rem;">Compétence maximale</span>'}
+        ${promo ? `<button class="btn btn-gold" onclick="promoteStaff('${s.id}')">⬆️ Promouvoir contremaître — ${fmt(4000)}</button>` : ''}</div>`;
+    }).join('');
+}
+function svgLines(series, zero) {
+  const w = 600, h = 190, all = series.flatMap(x => x.vals), mn = zero ? Math.min(0, ...all) : Math.min(...all), mx = Math.max(mn + 1, ...all), n = series[0].vals.length;
+  const X = i => 34 + (w - 44) * i / Math.max(1, n - 1), Y = v => h - 22 - (h - 38) * (v - mn) / (mx - mn);
+  let g = `<line x1="34" y1="${h-22}" x2="${w-10}" y2="${h-22}" stroke="#555"/><line x1="34" y1="12" x2="34" y2="${h-22}" stroke="#555"/>`;
+  if (mn < 0) g += `<line x1="34" y1="${Y(0)}" x2="${w-10}" y2="${Y(0)}" stroke="#777" stroke-dasharray="3"/>`;
+  g += `<text x="2" y="18" fill="#aaa" font-size="10">${fmtNum(Math.round(mx))}</text><text x="2" y="${h-24}" fill="#aaa" font-size="10">${fmtNum(Math.round(mn))}</text>`;
+  series.forEach((x, k) => { g += `<polyline fill="none" stroke="${x.color}" stroke-width="2" points="${x.vals.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}"/><text x="${40 + k * 130}" y="${h-6}" fill="${x.color}" font-size="11">● ${x.name}</text>`; });
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;">${g}</svg>`;
+}
+function renderStats() {
+  const el = document.getElementById('stats-body'), h = G.history.slice(-60);
+  if (h.length < 2) { el.innerHTML = '<div class="card">Jouez quelques jours pour voir apparaître vos courbes.</div>'; return; }
+  const profit = h.map(x => x.rev - x.cost), last = profit.slice(-10), avg = Math.round(last.reduce((a, b) => a + b, 0) / last.length);
+  el.innerHTML = `<div class="card"><div class="card-title">💰 Revenus, charges et profit par jour</div>${svgLines([
+      { name: 'Revenus', color: '#5fbf6a', vals: h.map(x => x.rev) }, { name: 'Charges', color: '#e05555', vals: h.map(x => x.cost) }, { name: 'Profit', color: '#d4a843', vals: profit }], true)}
+    <div style="font-size:0.74rem; color:var(--text-dim);">Profit moyen sur 10 jours : <strong>${fmt(avg)}/jour</strong> — meilleur jour : ${fmt(Math.max(...profit))}</div></div>
+    <div class="card"><div class="card-title">🪙 Cours de l'or ($/g)</div>${svgLines([{ name: "Cours de l'or", color: '#d4a843', vals: h.map(x => x.gold) }], false)}</div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// COMPTE : CONNEXION / INSCRIPTION (e-mail + mot de passe)
+// ═══════════════════════════════════════════════════════
+const AUTH_CONFIG = {
+  base: '',                                   // URL de l'API (vide = même domaine que le jeu), ex. 'https://api.mondomaine.fr'
+  save: '/api/save', register: '/api/auth/register', login: '/api/auth/login', forgot: '/api/auth/forgot-password', deleteAccount: '/api/account',
+  minAge: 15, minPassword: 10, termsVersion: '2026-12-27',
+  legal: { privacy: 'confidentialite.html', terms: 'conditions.html', deletion: 'suppression-donnees.html' }   // préfixer par l'URL du site officiel si besoin
+};
+const AUTH_KEY = 'aurum_auth_v1';
+let AUTH = null; try { AUTH = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) {}
+let authMode = 'login';
+(function () { const st = document.createElement('style');
+  st.textContent = '#auth-overlay{position:fixed;inset:0;z-index:20000;background:rgba(8,6,3,.97);overflow:auto;padding:16px}.auth-box{max-width:420px;margin:24px auto;background:#1a140c;border:1px solid var(--gold);border-radius:12px;padding:18px}.auth-box label{display:block;font-size:.78rem;margin:10px 0 3px;color:var(--text-dim)}.auth-box input[type=email],.auth-box input[type=password],.auth-box input[type=text]{width:100%;padding:9px;border-radius:6px;border:1px solid #5a4520;background:#0e0b07;color:inherit;font-size:1rem}.auth-chk{display:flex;gap:8px;align-items:flex-start;font-size:.76rem;margin:8px 0;line-height:1.4}.auth-chk input{margin-top:3px}#auth-msg{min-height:1.3em;font-size:.82rem;margin:10px 0}#auth-msg.err{color:#e05555}#auth-msg.ok{color:#5fbf6a}.auth-tabs{display:flex;gap:6px;margin-bottom:8px}.auth-box a{color:var(--gold)}';
+  document.head.appendChild(st); })();
+function authMsg(t, ok) { const e = document.getElementById('auth-msg'); e.textContent = t || ''; e.className = t ? (ok ? 'ok' : 'err') : ''; }
+function legalLink(k, label) { return `<a href="${AUTH_CONFIG.legal[k]}" target="_blank" rel="noopener">${label}</a>`; }
+function openAuth() { authMode = AUTH ? 'account' : 'login'; document.getElementById('auth-overlay').style.display = 'block'; renderAuth(); }
+function closeAuth() { document.getElementById('auth-overlay').style.display = 'none'; updateAuthStatus(); }
+function setAuthMode(m) { authMode = m; renderAuth(); }
+function updateAuthStatus() {
+  const e = document.getElementById('auth-status'); if (!e) return;
+  e.textContent = AUTH ? '👤 Connecté : ' + AUTH.email + (cloudState ? ' — ' + cloudState : '') : '🔒 Connexion requise pour jouer.';
+  document.getElementById('btn-account').textContent = AUTH ? '👤 Mon compte' : '👤 Compte / Connexion';
+}
+function authClear() { AUTH = null; try { localStorage.removeItem(AUTH_KEY); } catch (e) {} }
+function togglePwd(cb) { document.querySelectorAll('#auth-body input[data-pwd]').forEach(i => { i.type = cb.checked ? 'text' : 'password'; }); }
+function pwdProblem(p) {
+  if (p.length < AUTH_CONFIG.minPassword) return `Le mot de passe doit contenir au moins ${AUTH_CONFIG.minPassword} caractères.`;
+  if (!/[A-Za-z]/.test(p) || !/\d/.test(p)) return 'Le mot de passe doit contenir des lettres et des chiffres.';
+  return '';
+}
+function renderAuth() {
+  const body = document.getElementById('auth-body'), title = document.getElementById('auth-title');
+  document.getElementById('auth-tabs').innerHTML = AUTH ? '' :
+    `<button class="btn ${authMode === 'register' ? '' : 'btn-gold'}" onclick="setAuthMode('login')">Connexion</button><button class="btn ${authMode === 'register' ? 'btn-gold' : ''}" onclick="setAuthMode('register')">Inscription</button>`;
+  const email = `<label for="au-email">Adresse e-mail</label><input id="au-email" type="email" autocomplete="email" required>`;
+  const show = `<div class="auth-chk"><input type="checkbox" id="au-show" onchange="togglePwd(this)"><label for="au-show" style="margin:0;">Afficher le mot de passe</label></div>`;
+  if (authMode === 'account') {
+    title.textContent = 'Mon compte';
+    body.innerHTML = `<p style="font-size:0.85rem;">Connecté en tant que <strong>${AUTH.email.replace(/</g, '&lt;')}</strong>.</p>
+      <p style="font-size:0.74rem; color:var(--text-dim);">Votre partie est sauvegardée automatiquement en ligne et sur cet appareil : chaque compte a sa propre sauvegarde.</p>
+      <button class="btn btn-gold" onclick="authLogout()">Se déconnecter</button>
+      <h3 style="color:#e05555; margin-top:18px;">Supprimer mon compte</h3>
+      <p style="font-size:0.74rem; color:var(--text-dim);">Action irréversible : votre compte, votre sauvegarde en ligne et la sauvegarde de ce compte sur cet appareil sont supprimés. ${legalLink('deletion', 'En savoir plus')}</p>
+      <label for="au-delpwd">Mot de passe (confirmation)</label><input id="au-delpwd" type="password" autocomplete="current-password" data-pwd>
+      <button class="btn btn-red" style="margin-top:8px;" onclick="authDelete()">Supprimer définitivement mon compte</button>`;
+  } else if (authMode === 'forgot') {
+    title.textContent = 'Mot de passe oublié';
+    body.innerHTML = `<form onsubmit="submitAuth(event)">${email}<button class="btn btn-gold" style="margin-top:12px;" type="submit">Envoyer le lien de réinitialisation</button></form>
+      <p><a href="#" onclick="setAuthMode('login'); return false;">← Retour à la connexion</a></p>`;
+  } else if (authMode === 'register') {
+    title.textContent = 'Créer un compte';
+    body.innerHTML = `<form onsubmit="submitAuth(event)">${email}
+      <label for="au-pwd">Mot de passe (${AUTH_CONFIG.minPassword} caractères minimum, lettres et chiffres)</label><input id="au-pwd" type="password" autocomplete="new-password" data-pwd required>
+      <label for="au-pwd2">Confirmer le mot de passe</label><input id="au-pwd2" type="password" autocomplete="new-password" data-pwd required>${show}
+      <div class="auth-chk"><input type="checkbox" id="au-terms"><label for="au-terms" style="margin:0;">J'accepte les ${legalLink('terms', "conditions d'utilisation")}.</label></div>
+      <div class="auth-chk"><input type="checkbox" id="au-privacy"><label for="au-privacy" style="margin:0;">J'ai lu la ${legalLink('privacy', 'politique de confidentialité')} et je comprends comment mes données sont traitées.</label></div>
+      <div class="auth-chk"><input type="checkbox" id="au-age"><label for="au-age" style="margin:0;">J'ai ${AUTH_CONFIG.minAge} ans ou plus (ou j'ai l'accord de mon représentant légal).</label></div>
+      <button class="btn btn-gold" type="submit">Créer mon compte</button></form>`;
+  } else {
+    title.textContent = 'Connexion';
+    body.innerHTML = `<form onsubmit="submitAuth(event)">${email}
+      <label for="au-pwd">Mot de passe</label><input id="au-pwd" type="password" autocomplete="current-password" data-pwd required>${show}
+      <button class="btn btn-gold" type="submit">Se connecter</button></form>
+      <p style="font-size:0.8rem;"><a href="#" onclick="setAuthMode('forgot'); return false;">Mot de passe oublié ?</a></p>
+      <p style="font-size:0.74rem; color:var(--text-dim);">Un compte est nécessaire pour jouer : il permet de sauvegarder votre partie en ligne (chaque joueur a sa propre sauvegarde).</p>`;
+  }
+  authMsg('');
+}
+async function authFetch(path, method, body, token) {
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const r = await fetch(AUTH_CONFIG.base + path, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}), body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal });
+    let data = {}; try { data = await r.json(); } catch (e) {}
+    return { ok: r.ok, status: r.status, data };
+  } catch (e) { return { ok: false, status: 0, data: { message: 'Serveur inaccessible. Vérifiez votre connexion et réessayez.' } }; }
+  finally { clearTimeout(t); }
+}
+async function submitAuth(ev) {
+  ev.preventDefault();
+  const v = id => ((document.getElementById(id) || {}).value || ''), c = id => !!(document.getElementById(id) || {}).checked;
+  const email = v('au-email').trim().toLowerCase(), pwd = v('au-pwd');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return authMsg('Adresse e-mail invalide.');
+  if (authMode === 'forgot') {
+    await authFetch(AUTH_CONFIG.forgot, 'POST', { email });
+    return authMsg("Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d'être envoyé.", true);   // même réponse dans tous les cas
+  }
+  let payload = { email, password: pwd };
+  if (authMode === 'register') {
+    const pb = pwdProblem(pwd); if (pb) return authMsg(pb);
+    if (pwd !== v('au-pwd2')) return authMsg('Les mots de passe ne correspondent pas.');
+    if (!c('au-terms') || !c('au-privacy')) return authMsg("Vous devez accepter les conditions d'utilisation et la politique de confidentialité.");
+    if (!c('au-age')) return authMsg(`Vous devez avoir ${AUTH_CONFIG.minAge} ans ou plus (ou l'accord d'un représentant légal).`);
+    payload = { email, password: pwd, acceptedTerms: true, acceptedPrivacy: true, ageConfirmed: true, termsVersion: AUTH_CONFIG.termsVersion };
+  } else if (!pwd) return authMsg('Saisissez votre mot de passe.');
+  authMsg('Veuillez patienter…', true);
+  const r = await authFetch(authMode === 'register' ? AUTH_CONFIG.register : AUTH_CONFIG.login, 'POST', payload);
+  if (!r.ok || !r.data.token) return authMsg(r.data.message || r.data.error || (r.status === 401 ? 'E-mail ou mot de passe incorrect.' : 'Une erreur est survenue (code ' + r.status + ').'));
+  AUTH = { token: r.data.token, email: (r.data.user && r.data.user.email) || email, at: Date.now() };
+  try { localStorage.setItem(AUTH_KEY, JSON.stringify(AUTH)); } catch (e) {}
+  switchAccountData(); await cloudPull();
+  authMode = 'account'; renderAuth(); authMsg('Connexion réussie.', true); initializeMenu(); setTimeout(closeAuth, 900);
+}
+function authLogout() { authClear(); cloudState = ''; switchAccountData(); authMode = 'login'; renderAuth(); authMsg('Vous êtes déconnecté.', true); initializeMenu(); }
+async function authDelete() {
+  const pwd = (document.getElementById('au-delpwd') || {}).value;
+  if (!pwd) return authMsg('Saisissez votre mot de passe pour confirmer.');
+  if (!window.confirm('Supprimer définitivement votre compte ? Cette action est irréversible.')) return;
+  const r = await authFetch(AUTH_CONFIG.deleteAccount, 'DELETE', { password: pwd }, AUTH && AUTH.token);
+  if (!r.ok) return authMsg(r.data.message || 'Suppression impossible (code ' + r.status + ').');
+  try { localStorage.removeItem(saveKey()); localStorage.removeItem(metaKey()); } catch (e) {}
+  authClear(); cloudState = ''; switchAccountData(); authMode = 'login'; renderAuth(); authMsg('Votre compte a été supprimé.', true); initializeMenu();
+}
+// ── Sauvegarde en ligne : une partie par compte (le serveur stocke un bloc JSON par utilisateur) ──
+let cloudTimer = null, cloudState = '', cloudWarned = false;
+function cloudPayload() {
+  let sv = null; try { sv = JSON.parse(localStorage.getItem(saveKey()) || 'null'); } catch (e) {}
+  return Object.assign({ savedAt: 0 }, sv || {}, { meta: META });
+}
+function cloudPushSoon() { if (!AUTH) return; clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudPush, 3000); }
+async function cloudPush() {
+  if (!AUTH) return false;
+  const r = await authFetch(AUTH_CONFIG.save, 'PUT', { save: cloudPayload() }, AUTH.token);
+  if (r.status === 401) { authClear(); cloudState = ''; showNotif('Session expirée : reconnectez-vous depuis le menu', 'bad'); updateAuthStatus(); return false; }
+  cloudState = r.ok ? '☁️ sauvegarde en ligne à jour' : '⚠️ sauvegarde en ligne impossible (partie conservée sur cet appareil)';
+  if (!r.ok && !cloudWarned) { cloudWarned = true; showNotif('⚠️ Sauvegarde en ligne impossible pour le moment', 'bad'); }
+  updateAuthStatus(); return r.ok;
+}
+async function cloudPull() {   // la sauvegarde la plus récente (appareil ou serveur) est conservée
+  if (!AUTH) return false;
+  const r = await authFetch(AUTH_CONFIG.save, 'GET', null, AUTH.token);
+  if (r.status === 401) { authClear(); return false; }
+  if (!r.ok) { cloudState = '⚠️ sauvegarde en ligne indisponible'; return false; }
+  const srv = r.data && r.data.save; if (!srv) return true;
+  let loc = 0; try { loc = (JSON.parse(localStorage.getItem(saveKey()) || 'null') || {}).savedAt || 0; } catch (e) {}
+  if (srv.G && (srv.savedAt || 0) > loc) localStorage.setItem(saveKey(), JSON.stringify({ G: srv.G, researchInProgress: srv.researchInProgress || null, savedAt: srv.savedAt }));
+  if (srv.meta && (srv.savedAt || 0) >= loc) { localStorage.setItem(metaKey(), JSON.stringify(srv.meta)); switchAccountData(); }
+  cloudState = '☁️ sauvegarde en ligne à jour'; return true;
+}
+const _initMenuBase = initializeMenu;
+initializeMenu = function () {
+  _initMenuBase();
+  if (!AUTH) ['btn-continue', 'btn-start', 'btn-new-game', 'save-info'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
+  updateAuthStatus();
+};
+updateAuthStatus();
+if (!AUTH) openAuth();   // l'écran de connexion s'affiche dès l'ouverture du jeu
+
+function getRawSave() {
+  const k = saveKey(); let r = localStorage.getItem(k);
+  if (!r && authEmail() !== 'anon') {   // une ancienne sauvegarde locale est adoptée par le premier compte connecté
+    const old = localStorage.getItem(SAVE_BASE) || localStorage.getItem(LEGACY_KEY);
+    if (old) { try { localStorage.setItem(k, old); } catch (e) {} localStorage.removeItem(SAVE_BASE); localStorage.removeItem(LEGACY_KEY); r = old; }
+  }
+  return r;
+}
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { if (gameRunning && !G.gameOver) saveGame(); }, 600);
+}
+function isMiner(s) { return s.role === 'Mineur' || s.role === 'Contremaître'; }
+function avgMorale() { return G.staff.length ? G.staff.reduce((a,b) => a + b.morale, 0) / G.staff.length : 0; }
+
+// Un engin ne tourne que si assez de mineurs peuvent le servir (workers) et s'il n'est pas en panne
+function getActiveExtractors() {
+  let free = G.staff.filter(isMiner).length;
+  return G.equipment.filter(e => (!e.type || e.type === 'extract') && !(e.down > 0))
+    .sort((a,b) => b.oreBonus/b.workers - a.oreBonus/a.workers)
+    .filter(e => { if (free >= e.workers) { free -= e.workers; return true; } return false; });
+}
+// Teneur en or (g/kg) : site + profondeur + filon + géologue
+function siteGrade() {
+  if (!G.site) return 0;
+  let g = G.site.grade * (1 + 0.4 * Math.min(1, (G.site.depth||0) / G.site.maxDepth));
+  if (G.site.veinFound) g *= 1.3;
+  g *= 1 + 0.08 * upLvl('lab');
+  if (G.staff.some(x => x.role === 'Géologue')) g *= 1.1;
+  return g;
+}
+function addOre(q) {
+  if (q <= 0 || !G.site) return;
+  const t = G.ore + q;
+  G.oreGrade = ((G.oreGrade||0) * G.ore + siteGrade() * q) / t;
+  G.oreValue = ((G.oreValue||1) * G.ore + G.site.oreValue * q) / t;
+  G.ore = t; G.stats.extracted += q;
+}
+function tryFindVein(mult) {
+  if (G.site && !G.site.veinFound && Math.random() < getGoldChance() * mult) {
+    G.site.veinFound = true; G.site.veinFoundDay = G.day; G.stats.veins++;
+    showNotif("💎 Filon d'or découvert !", 'gold'); addLog("💎 Filon d'or découvert ! (teneur +30 %)", 'gold');
+  }
+}
+function refineCapacity() {
+  return 100 + (G.equipment.some(e => e.id === 'crusher') ? 120 : 0) + (G.equipment.some(e => e.id === 'refinery') ? 80 : 0);
+}
+// Vendre fait baisser le prix (liquidité limitée) ; il remonte les jours suivants
+function computeSale(type, qty) {
+  const drop = Math.min(0.4, 0.3 * qty / LIQUIDITY[type]);
+  const mult = type === 'ore' ? (G.oreValue || 1) : 1;
+  return { drop, revenue: Math.round(qty * G.prices[type] * mult * (1 - drop/2)) };
+}
+function applySale(type, qty) {
+  const r = computeSale(type, qty);
+  G.prices[type] = Math.max(Math.round(BASE_PRICES[type] * 0.5), Math.round(G.prices[type] * (1 - r.drop)));
+  return r.revenue;
+}
+function confirmSellSite() {
+  if (!G.site) return;
+  const owned = !G.site.rented, resale = Math.round(G.site.buyPrice * 0.5);
+  askConfirm(owned ? `Vendre ${G.site.name} ?` : `Quitter ${G.site.name} ?`,
+    owned ? `Revente à <strong style="color:var(--gold)">${fmt(resale)}</strong> (50 % du prix d'achat). Vos engins, votre personnel et vos stocks sont conservés ; la moitié des niveaux d'amélioration du site suit au prochain site.` : `Vous arrêtez la location. Vos engins, votre personnel et vos stocks sont conservés ; la moitié des niveaux d'amélioration du site suit au prochain site.`,
+    () => {
+      if (owned) earn(resale, `Vente site ${G.site.name}`);
+      addLog(`Site "${G.site.name}" ${owned ? 'vendu' : 'quitté'}`, 'info');
+      carryUpgrades(); G.site = null; renderSites(); renderMine(); updateHeader();
+    }, owned ? 'Vendre' : 'Quitter', 'btn-red');
+}
+function triggerGameOver() {
+  G.gameOver = true; clearSave(); gameRunning = false;
+  document.getElementById('btn-advance').disabled = true;
+  addLog('💸 FAILLITE — Partie terminée !', 'bad');
+  openModal('💸 Faillite', `Vos créanciers saisissent la mine au jour ${G.day}.<br>Revenus cumulés : ${fmt(G.totalRevenue)}.`,
+    [{ label: 'Retour au menu', cls: 'btn-gold', fn: () => exitToMenu() }]);
+}
+function exitToMenu() {
+  closePauseMenu(); tutoHide(); gameRunning = false; sessionStartTime = null;
+  const ov = document.getElementById('intro-overlay');
+  ov.classList.remove('hidden'); ov.style.display = 'flex'; ov.style.opacity = '1';
+  document.getElementById('header').style.display = 'none';
+  document.getElementById('game-wrapper').style.display = 'none';
+  initializeMenu();
+}
+
+// ═══════════════════════════════════════════════════════
+// SAVE / LOAD  (V.0.2)
+// ═══════════════════════════════════════════════════════
+const SAVE_BASE = 'aurum_save_v03';
+function saveKey() { return SAVE_BASE + ':' + authEmail(); }   // une sauvegarde par compte
+const LEGACY_KEY = 'aurum_save_v02';
+
+function saveGame() {
+  if (G.gameOver) return;
+  try {
+    const obj = { G: { ...G, transactions: G.transactions.slice(0,100) }, researchInProgress, savedAt: Date.now() };
+    localStorage.setItem(saveKey(), JSON.stringify(obj));
+    cloudPushSoon();
+    showSaveIndicator();
+  } catch(e) { console.warn('Save failed:', e); }
+}
+
+function loadGame() {
+  try {
+    const raw = getRawSave();
+    if (!raw) return false;
+    const save = JSON.parse(raw);
+    resetGame();
+    Object.assign(G, save.G);
+    (G.prospects || []).forEach(p => { if (!SITES.some(x => x.id === p.id)) SITES.push(p); });
+    const rip = save.researchInProgress;
+    researchInProgress = rip ? { id: rip.id || (rip.research && rip.research.id), daysLeft: rip.daysLeft } : null;
+    if (researchInProgress && !RESEARCH_TREE.find(r => r.id === researchInProgress.id)) researchInProgress = null;
+    // on réhydrate depuis les tables de données (anciennes sauvegardes / nouvel équilibrage)
+    if (G.site) { const d = SITES.find(x => x.id === G.site.id); if (d) G.site = { ...d, rented: G.site.rented, depth: G.site.depth||0, depletion: G.site.depletion||0, veinFound: G.site.veinFound, veinFoundDay: G.site.veinFoundDay, upgrades: G.site.upgrades }; }
+    G.equipment = G.equipment.map(e => ({ ...(EQUIPMENT_CATALOG.find(c => c.id === e.id) || e), rented: e.rented, down: e.down||0 }));
+    G.staff = G.staff.map(st => ({ ...(STAFF_POOL.find(p => p.id === st.id) || st), morale: st.morale, skill: st.skill, salary: st.salary, role: st.role, icon: st.icon }));
+    if (!G.oreValue) G.oreValue = 1;
+    if (G.diamonds) { META.diamonds += G.diamonds; G.diamonds = 0; saveMeta(); saveGame(); }  // anciennes sauvegardes V.0.4
+    G.stats = { ...freshState().stats, ...(G.stats || {}) };
+    if (!G.oreGrade && G.ore > 0 && G.site) G.oreGrade = G.site.grade;
+    return true;
+  } catch(e) { console.warn('Load failed:', e); return false; }
+}
+
+function clearSave() {
+  localStorage.removeItem(saveKey());
+}
+
+// Auto-save every day advance (called in advanceDay)
+// Manual save: S key
+
+// ═══════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════
+function fmt(n) { return '$' + Math.round(n).toLocaleString('fr-FR'); }
+function fmtNum(n) { return Math.round(n).toLocaleString('fr-FR'); }
+
+function addLog(msg, type='info') {
+  const log = document.getElementById('log-entries');
+  const div = document.createElement('div');
+  div.className = `log-entry log-${type}`;
+  div.innerHTML = `<span class="log-time">J${G.day}</span>${msg}`;
+  log.insertBefore(div, log.firstChild);
+  if (log.children.length > 80) log.removeChild(log.lastChild);
+  if (gameRunning && !G.gameOver) scheduleSave();
+}
+
+function showNotif(msg, type='gold') {
+  const area = document.getElementById('notif-area');
+  const div = document.createElement('div');
+  div.className = `notif notif-${type}`;
+  div.textContent = msg;
+  area.appendChild(div);
+  setTimeout(() => { div.style.opacity='0'; div.style.transition='opacity 0.5s'; setTimeout(()=>div.remove(),500); }, 3000);
+}
+
+function addTransaction(label, amount) {
+  G.transactions.unshift({ day: G.day, label, amount });
+  if (G.transactions.length > 200) G.transactions.length = 200;
+  if (amount > 0) G.totalRevenue += amount;
+  else G.totalExpenses += Math.abs(amount);
+}
+
+function spend(amount, label) {
+  if (G.cash < amount) { showNotif('Fonds insuffisants !', 'bad'); return false; }
+  G.cash -= amount;
+  addTransaction(label, -amount);
+  return true;
+}
+
+function earn(amount, label) {
+  G.cash += amount;
+  addTransaction(label, amount);
+}
+
+// V.0.2 — Confirmation modal helper
+function askConfirm(title, body, onConfirm, confirmLabel='Confirmer', confirmCls='btn-red') {
+  openModal(title, body, [
+    { label: 'Annuler', cls: '', fn: () => {} },
+    { label: confirmLabel, cls: confirmCls, fn: onConfirm }
+  ]);
+}
+
+function openModal(title, body, actions) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = body;
+  const actDiv = document.getElementById('modal-actions');
+  actDiv.innerHTML = '';
+  actions.forEach(a => {
+    const btn = document.createElement('button');
+    btn.className = 'btn ' + (a.cls||'');
+    btn.textContent = a.label;
+    btn.onclick = () => { closeModal(); a.fn(); };
+    actDiv.appendChild(btn);
+  });
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+// ═══════════════════════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════════════════════
+function showPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', (b.getAttribute('onclick')||'').includes("showPanel('" + id + "')")));
+  document.getElementById('panel-' + id).classList.add('active');
+  refreshPanel(id);
+}
+
+function switchTab(panelId, tabId) {
+  const panel = document.getElementById('panel-' + panelId);
+  panel.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', (t.getAttribute('onclick')||'').includes("'" + tabId + "'")));
+  panel.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tabId).classList.add('active');
+}
+
+function refreshPanel(id) {
+  if (id === 'equipment') renderEquipment();
+  if (id === 'staff') renderStaff();
+  if (id === 'market') renderMarket();
+  if (id === 'sites') renderSites();
+  if (id === 'research') renderResearch();
+  if (id === 'mine') renderMine();
+  if (id === 'processing') renderProcessing();
+  if (id === 'finances') renderFinances();
+  if (id === 'dashboard') renderDashboard();
+  if (id === 'objectives') { renderObjectives(); tutoCheck(); }
+  if (id === 'invest') renderInvest();
+  if (id === 'contracts') renderContracts();
+  if (id === 'stats') renderStats();
+  if (id === 'extensions') renderExtensions();
+}
+
+// ═══════════════════════════════════════════════════════
+// HEADER UPDATE  (V.0.2 — Rentabilité + Tooltips)
+// ═══════════════════════════════════════════════════════
+function updateHeader() {
+  if (gameRunning && !G.gameOver) { checkObjectives(); tutoCheck(); }
+  const objsNow = getObjectives(G.level);
+  document.getElementById('stat-level').textContent = G.completed ? MAX_LEVEL + ' ✔' : G.level;
+  document.getElementById('bar-level').style.width = (G.completed ? 100 : objsNow.filter(o => G.objDone.includes(o.id)).length * 10) + '%';
+  document.getElementById('stat-diamonds').textContent = '💎 ' + fmtNum(META.diamonds);
+  document.getElementById('stat-cash').textContent = fmt(G.cash);
+  document.getElementById('stat-cash').className = 'value ' + (G.cash < 0 ? 'red' : '');
+  document.getElementById('stat-gold').textContent = fmtNum(G.goldGrams) + ' g';
+  document.getElementById('stat-ore').textContent = fmtNum(G.ore) + ' kg';
+  document.getElementById('stat-ingots').textContent = G.ingots;
+  document.getElementById('stat-staff').textContent = G.staff.length;
+  document.getElementById('stat-day').textContent = G.day;
+  document.getElementById('stat-week').textContent = Math.ceil(G.day/7);
+
+  const dailyCost = calcDailyCosts();
+  const netEstimate = estimateDailyRevenue() - dailyCost;
+
+  document.getElementById('stat-income').textContent = (netEstimate >= 0 ? '+' : '') + fmt(netEstimate) + '/j';
+  document.getElementById('stat-income').className = 'value ' + (netEstimate >= 0 ? 'highlight-green' : 'red');
+
+  // V.0.2 — Rentabilité badge
+  const rentEl = document.getElementById('stat-rentability');
+  if (!G.site || G.staff.length === 0) {
+    rentEl.className = 'rentability-badge rent-neutral';
+    rentEl.textContent = '— Inactif';
+  } else if (netEstimate > 0) {
+    rentEl.className = 'rentability-badge rent-positive';
+    rentEl.textContent = '▲ Rentable';
+  } else {
+    rentEl.className = 'rentability-badge rent-negative';
+    rentEl.textContent = '▼ Déficitaire';
+  }
+}
+
+function calcDailyCosts() {
+  let c = 0;
+  G.staff.forEach(s => c += s.salary);
+  G.equipment.forEach(e => { if (e.rented) c += e.rentDay; });
+  if (G.site && G.site.rented) c += G.site.rentPrice;
+  c += maintenanceCost();
+  return c;
+}
+
+function estimateDailyRevenue() {
+  if (!G.site) return 0;
+  const q = calcOrePerDay();
+  if (!q) return 0;
+  return Math.round(Math.max(q * siteGrade() * getRefineYield() * G.prices.gold, q * G.prices.ore * G.site.oreValue));
+}
+
+// ═══════════════════════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════════════════════
+function renderDashboard() {
+  const dailyCost = calcDailyCosts();
+  document.getElementById('dash-cash').textContent = fmt(G.cash);
+  document.getElementById('dash-costs').textContent = fmt(dailyCost);
+  document.getElementById('dash-rev').textContent = fmt(estimateDailyRevenue());
+
+  const oreRate = calcOrePerDay();
+  document.getElementById('dash-ore-rate').textContent = fmtNum(oreRate) + ' kg';
+  document.getElementById('dash-gold-rate').textContent = fmtNum(oreRate * siteGrade() * getRefineYield()) + ' g';
+  document.getElementById('dash-efficiency').textContent = G.site ? Math.round(getEfficiency()*100)+'%' : '—';
+
+  document.getElementById('dash-workers').textContent = G.staff.length;
+  const avgMorale = G.staff.length ? Math.round(G.staff.reduce((a,b)=>a+b.morale,0)/G.staff.length) : 0;
+  document.getElementById('dash-morale').textContent = G.staff.length ? avgMorale + '%' : '—';
+  document.getElementById('dash-machines').textContent = getActiveExtractors().length + ' / ' + G.equipment.filter(e=>!e.type||e.type==='extract').length;
+
+  document.getElementById('dash-ore-stock').textContent = fmtNum(G.ore) + ' kg';
+  document.getElementById('dash-gold-stock').textContent = fmtNum(G.goldGrams) + ' g';
+  document.getElementById('dash-ingot-stock').textContent = G.ingots;
+
+  document.getElementById('bar-ore').style.width = Math.min(100, G.ore/5) + '%';
+  document.getElementById('bar-gold').style.width = Math.min(100, G.goldGrams/50) + '%';
+  document.getElementById('bar-ingots').style.width = Math.min(100, G.ingots*10) + '%';
+
+  // Sites
+  const sitesDiv = document.getElementById('dash-sites-list');
+  if (G.site) {
+    sitesDiv.innerHTML = `
+      <div class="card-row">
+        <span style="font-size:1.4rem">${G.site.icon}</span>
+        <span style="flex:1; padding-left:10px;">
+          <b style="color:var(--gold-light)">${G.site.name}</b><br>
+          <span style="font-size:0.72rem; color:var(--text-dim)">${G.site.rented ? '📋 Loué — '+fmt(G.site.rentPrice)+'/jour' : '🏠 Propriété'}</span>
+        </span>
+        <span style="font-size:0.78rem; color:var(--text-dim)">Richesse: ${'⭐'.repeat(G.site.richness)}</span>
+      </div>`;
+  } else {
+    sitesDiv.innerHTML = '<div style="color:var(--text-dim); font-size:0.8rem; padding:8px 0;">Aucun site acquis.</div>';
+  }
+
+  // Alerts
+  const alertsDiv = document.getElementById('dash-alerts');
+  if (G.alerts.length === 0) {
+    alertsDiv.innerHTML = '<div style="color:var(--text-dim); font-size:0.78rem;">Aucune alerte.</div>';
+  } else {
+    alertsDiv.innerHTML = G.alerts.map(a => `<div style="color:#e08888; font-size:0.78rem; padding:4px 0; border-bottom:1px solid var(--rock-light);">⚠️ ${a}</div>`).join('');
+  }
+
+  // V.0.2 — rentability detail in dashboard
+  const runsAt = G.site && G.staff.filter(s=>s.role==='Mineur'||s.role==='Contremaître').length > 0
+    && G.equipment.filter(e=>!e.type||e.type==='extract').length > 0;
+  document.getElementById('dash-costs').style.color = dailyCost > 0 ? '#e05555' : 'var(--text)';
+}
+
+// ═══════════════════════════════════════════════════════
+// MINE
+// ═══════════════════════════════════════════════════════
+function calcOrePerDay() {
+  if (!G.site) return 0;
+  const act = getActiveExtractors();
+  if (!act.length) return 0;
+  let base = G.site.orePerDay + act.reduce((a,e) => a + e.oreBonus, 0) + G.staff.filter(isMiner).length * 4;
+  base *= (1 + G.research.extractBonus) * (1 + 0.10 * upLvl('gal')) * getEfficiency() * (1 - (G.site.depletion||0)/100);
+  return Math.max(0, Math.round(base));
+}
+
+function getGoldChance() {
+  if (!G.site) return 0;
+  let chance = G.site.goldChance + (G.research.goldChanceBonus||0);
+  const geo = G.staff.find(s => s.role === 'Géologue');
+  if (geo) chance += 0.05;
+  return Math.min(chance, 0.6);
+}
+
+function getEfficiency() {
+  const m = G.staff.filter(isMiner);
+  const sk = m.length ? m.reduce((a,b) => a + b.skill, 0) / m.length : 2;
+  let e = 0.5 + sk/10;
+  if (G.staff.some(x => x.role === 'Mécanicien')) e += 0.15;
+  if (G.staff.some(x => x.role === 'Contremaître')) e += 0.05;
+  return Math.min(e, 1) * (0.7 + 0.3 * (G.staff.length ? avgMorale()/100 : 1));  // le moral compte
+}
+
+function renderMine() {
+  if (!G.site) {
+    document.getElementById('mine-no-site').style.display = 'block';
+    document.getElementById('mine-content').style.display = 'none';
+    return;
+  }
+  document.getElementById('mine-no-site').style.display = 'none';
+  document.getElementById('mine-content').style.display = 'block';
+
+  const depth = G.site.depth || 0;
+  document.getElementById('mine-depth').textContent = depth + ' m';
+  const r = G.site.richness;
+  document.getElementById('mine-richness').textContent = '⭐'.repeat(r) + ' (' + ['Faible','Faible','Modérée','Bonne','Riche','Exceptionnelle'][r] + ')';
+  const vein = G.site.veinFound ? `Or trouvé (J${G.site.veinFoundDay})` : 'Non confirmé';
+  document.getElementById('mine-vein').textContent = vein;
+
+  const depletion = G.site.depletion || 0;
+  document.getElementById('bar-depletion').style.width = depletion + '%';
+
+  document.getElementById('mine-machines').textContent = getActiveExtractors().length + ' / ' + G.equipment.filter(e=>!e.type||e.type==='extract').length;
+  const miners = G.staff.filter(s => s.role === 'Mineur' || s.role === 'Contremaître').length;
+  document.getElementById('mine-miners').textContent = miners;
+  document.getElementById('mine-output').textContent = calcOrePerDay() + ' kg/j';
+
+  renderMineVisual();
+}
+
+function renderMineVisual() {
+  const layers = document.getElementById('mine-layers');
+  const depth = G.site ? (G.site.depth||0) : 0;
+  const depletion = G.site ? (G.site.depletion||0) : 0;
+
+  const md = G.site ? G.site.maxDepth : 80;
+  const layerDefs = [[0,'dirt','Surface'],[.15,'ore',''],[.3,'ore',''],[.55,'gold','']].map(([t,type,l]) => ({ label: l || Math.round(md*t) + ' m+', blocks: 20, type, threshold: md*t }));
+
+  layers.innerHTML = layerDefs.map(l => {
+    const accessible = depth >= l.threshold;
+    const blocks = Array.from({length: l.blocks}, (_,i) => {
+      let cls = 'block-empty';
+      if (accessible) {
+        const rnd = (i * 13 + G.day * 7) % 100;
+        if (l.type === 'gold' && rnd < 25 && G.site?.veinFound) cls = 'block-gold';
+        else if (l.type === 'ore' && rnd < 50) cls = depletion > 70 ? 'block-depleted' : 'block-ore';
+        else if (l.type === 'dirt') cls = rnd < 70 ? 'block-dirt' : 'block-ore';
+      }
+      return `<div class="mine-block ${cls}" title="${l.label}"></div>`;
+    }).join('');
+    return `<div class="mine-layer">
+      <div class="mine-layer-label">${l.label}</div>
+      <div class="mine-blocks">${blocks}</div>
+    </div>`;
+  }).join('');
+}
+
+function doManualExtract() {
+  if (!G.site) { showNotif('Pas de site minier !', 'bad'); return; }
+  if (!getActiveExtractors().length) { showNotif("⚠️ Aucun engin opérationnel (ou pas assez de mineurs) !", 'bad'); addLog("Extraction impossible : aucun engin opérationnel.", 'bad'); return; }
+  if (calcOrePerDay() <= 0) { showNotif('Gisement épuisé !', 'bad'); return; }
+  if (G.manualDone) { showNotif("Déjà fait aujourd'hui — passez au jour suivant", 'bad'); return; }
+  const qty = Math.max(1, Math.round(calcOrePerDay() * 0.25));
+  G.manualDone = true;
+  addOre(qty);
+  G.site.depth = Math.min(G.site.maxDepth, (G.site.depth||0) + 1);
+  G.site.depletion = Math.min(100, (G.site.depletion||0) + 0.15);
+  tryFindVein(1);
+  addLog(`Extraction d'appoint: +${qty} kg de minerai`, 'good');
+  showNotif(`+${qty} kg de minerai extrait`, 'good');
+  renderMine(); updateHeader();
+}
+
+// ═══════════════════════════════════════════════════════
+// PROCESSING
+// ═══════════════════════════════════════════════════════
+function getRefineYield() {
+  let y = 0.5;
+  const rf = G.equipment.find(e => e.id === 'refinery'); if (rf) y += rf.yieldBonus / 100;
+  const r = G.staff.find(x => x.role === 'Raffineure'); if (r) y += 0.10 + (r.skill - 3) * 0.03;
+  if (G.equipment.some(e => e.id === 'crusher')) y += 0.04;
+  y += G.research.yieldBonus;
+  return Math.min(y, 0.95);
+}
+
+function renderProcessing() {
+  document.getElementById('proc-ore').textContent = fmtNum(G.ore) + ' kg';
+  document.getElementById('proc-yield').textContent = Math.round(getRefineYield()*100) + '%';
+  document.getElementById('proc-need').textContent = G.staff.find(x => x.role === 'Raffineure') ? '✅ Présente' : '⚠️ Absente (rendement réduit)';
+  document.getElementById('proc-grade').textContent = (G.oreGrade||0).toFixed(2) + ' g/kg';
+  document.getElementById('proc-cap').textContent = Math.max(0, refineCapacity() - (G.refinedToday||0)) + ' / ' + refineCapacity() + ' kg';
+  document.getElementById('forge-gold').textContent = fmtNum(G.goldGrams) + ' g';
+}
+
+function doRefine() {
+  const qty = parseInt(document.getElementById('refine-qty').value) || 0;
+  if (qty <= 0) return;
+  if (G.ore < qty) { showNotif('Minerai insuffisant !', 'bad'); return; }
+  const room = refineCapacity() - (G.refinedToday||0);
+  if (qty > room) { showNotif(`Capacité du jour dépassée (${Math.max(0, room)} kg restants)`, 'bad'); return; }
+  const gold = Math.round(qty * (G.oreGrade||0) * getRefineYield() * 10) / 10;
+  G.ore -= qty; if (G.ore < 0.01) { G.ore = 0; G.oreGrade = 0; }
+  G.refinedToday = (G.refinedToday||0) + qty;
+  G.goldGrams += gold; G.totalGold = (G.totalGold||0) + gold;
+  const msg = `${qty} kg raffinés → ${gold} g d'or`;
+  document.getElementById('refine-result').textContent = '✅ ' + msg;
+  addLog(msg, 'gold'); showNotif(`+${gold} g d'or`, 'gold');
+  updateHeader(); renderProcessing();
+}
+
+function doForge() {
+  const qty = parseInt(document.getElementById('forge-qty').value) || 0;
+  if (qty <= 0) return;
+  const needed = qty * 100;
+  if (G.goldGrams < needed) { showNotif('Pépites insuffisantes !', 'bad'); return; }
+  if (!spend(qty * 200, 'Frais de fonderie')) return;
+  G.goldGrams -= needed; G.ingots += qty; G.stats.ingots += qty;
+  const msg = `${qty} lingot(s) fondu(s) (${needed} g)`;
+  document.getElementById('forge-result').textContent = '✅ ' + msg;
+  addLog(msg, 'gold'); showNotif(`+${qty} lingot(s) d'or`, 'gold');
+  updateHeader(); renderProcessing();
+}
+
+// ═══════════════════════════════════════════════════════
+// EQUIPMENT  (V.0.2 — confirmation dialogs + tooltips)
+// ═══════════════════════════════════════════════════════
+function renderEquipment() {
+  const ownedDiv = document.getElementById('owned-equipment-list');
+  if (G.equipment.length === 0) {
+    ownedDiv.innerHTML = '<div style="color:var(--text-dim); font-size:0.8rem; padding:10px 0;">Aucun engin. Consultez le catalogue.</div>';
+  } else {
+    ownedDiv.innerHTML = G.equipment.map((e,i) => `
+      <div class="shop-item">
+        <div class="shop-icon">${e.icon}</div>
+        <div class="shop-info">
+          <div class="shop-name">${e.name} ${e.rented ? '<span style="color:#7ec8e3; font-size:0.65rem;">[LOUÉ]</span>' : '<span style="color:var(--gold); font-size:0.65rem;">[ACHETÉ]</span>'}${e.down > 0 ? ' <span style="color:#e05555; font-size:0.65rem;">[EN PANNE]</span>' : ''}</div>
+          <div class="shop-desc">${e.rented ? 'Location: '+fmt(e.rentDay)+'/jour' : 'Propriété — revente: '+fmt(Math.round(e.buyPrice*0.5))}</div>
+          <div style="font-size:0.72rem; color:var(--text-dim);">
+            ${e.oreBonus ? '⛏ +'+e.oreBonus+' kg/j  ' : ''}
+            ${e.yieldBonus ? '⚗️ +'+e.yieldBonus+'% rendement' : ''}
+          </div>
+        </div>
+        ${e.rented
+          ? `<button class="btn btn-red" onclick="confirmSellEquipment(${i})">Rendre</button>`
+          : `<button class="btn btn-red" onclick="confirmSellEquipment(${i})">Vendre</button>`}
+      </div>
+    `).join('');
+  }
+
+  const shopDiv = document.getElementById('equipment-shop');
+  shopDiv.innerHTML = EQUIPMENT_CATALOG.map(eq => `
+    <div class="shop-item">
+      <div class="shop-icon">${eq.icon}</div>
+      <div class="shop-info">
+        <div class="shop-name">${eq.name}</div>
+        <div class="shop-desc">${eq.desc}</div>
+        <div class="shop-prices">
+          <span class="price-tag price-buy">Acheter: ${fmt(eq.buyPrice)}</span>
+          <span class="price-tag price-rent">Louer: ${fmt(eq.rentDay)}/jour</span>
+        </div>
+        ${eq.oreBonus ? `<div style="font-size:0.7rem; color:var(--gold); margin-top:5px;">⛏ +${eq.oreBonus} kg/j d'extraction</div>` : ''}
+        ${eq.yieldBonus ? `<div style="font-size:0.7rem; color:var(--gold); margin-top:5px;">⚗️ +${eq.yieldBonus}% rendement raffinage</div>` : ''}
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px; flex-shrink:0;">
+        ${G.level < lvlReq(eq.id) ? '<span style="color:var(--text-dim); font-size:0.72rem;">🔒 Niveau '+lvlReq(eq.id)+'</span>' : '<button class="btn btn-gold" onclick="buyEquipment(\'' + eq.id + '\', false)">Acheter</button>'}
+        ${G.level < lvlReq(eq.id) ? '' : '<button class="btn" onclick="buyEquipment(\'' + eq.id + '\', true)">Louer</button>'}
+      </div>
+    </div>
+  `).join('');
+}
+
+// V.0.2 — Confirmation before sell/return
+function confirmSellEquipment(idx) {
+  const eq = G.equipment[idx];
+  if (eq.rented) {
+    askConfirm(
+      `Rendre ${eq.name} ?`,
+      `Vous perdrez l'accès à cet engin immédiatement. Vous cessez de payer le loyer.`,
+      () => sellEquipment(idx), 'Rendre', 'btn-red'
+    );
+  } else {
+    const resale = Math.round(eq.buyPrice * 0.5);
+    askConfirm(
+      `Vendre ${eq.name} ?`,
+      `Revente à <strong style="color:var(--gold)">${fmt(resale)}</strong> (50% du prix d'achat). Cette action est irréversible.`,
+      () => sellEquipment(idx), 'Vendre', 'btn-red'
+    );
+  }
+}
+
+function buyEquipment(id, rent) {
+  const eq = EQUIPMENT_CATALOG.find(e => e.id === id);
+  if (!eq) return;
+  if (G.level < lvlReq(id)) { showNotif('🔒 Niveau ' + lvlReq(id) + ' requis', 'bad'); return; }
+  if (rent) { if (G.cash < eq.rentDay * 3) { showNotif('Il faut 3 jours de loyer en caisse', 'bad'); return; } }
+  else if (!spend(eq.buyPrice, `Achat ${eq.name}`)) return;
+  G.equipment.push({ ...eq, rented: rent, down: 0 });
+  addLog(`${rent ? 'Location' : 'Achat'} de ${eq.name}`, 'good');
+  showNotif(`${eq.name} ajouté au parc`, 'good');
+  renderEquipment(); updateHeader();
+}
+
+function sellEquipment(idx) {
+  const eq = G.equipment[idx];
+  if (eq.rented) {
+    G.equipment.splice(idx, 1);
+    addLog(`${eq.name} rendu`, 'info');
+  } else {
+    const resale = Math.round(eq.buyPrice * 0.5);
+    earn(resale, `Vente ${eq.name}`);
+    G.equipment.splice(idx, 1);
+    addLog(`${eq.name} vendu pour ${fmt(resale)}`, 'good');
+    showNotif(`+${fmt(resale)} de la vente`, 'good');
+  }
+  renderEquipment();
+  updateHeader();
+}
+
+// ═══════════════════════════════════════════════════════
+// STAFF  (V.0.2 — confirmation dialogs)
+// ═══════════════════════════════════════════════════════
+function renderStaff() {
+  const myDiv = document.getElementById('staff-list');
+  if (G.staff.length === 0) {
+    myDiv.innerHTML = '<div style="color:var(--text-dim); font-size:0.8rem; padding:10px 0;">Aucun employé.</div>';
+  } else {
+    myDiv.innerHTML = G.staff.map((s,i) => `
+      <div class="staff-card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+          <div>
+            <div class="staff-name">${s.icon} ${s.name}</div>
+            <div class="staff-role">${s.role}</div>
+          </div>
+          <button class="btn btn-red" onclick="confirmFireStaff(${i})" style="font-size:0.7rem; padding:4px 10px;">Licencier</button>
+        </div>
+        <div class="staff-stats">
+          <div class="staff-stat">Salaire: <span>${fmt(s.salary)}/j</span></div>
+          <div class="staff-stat">Compétence: <span>${'⭐'.repeat(s.skill)}</span></div>
+          <div class="staff-stat">Moral: <span>${s.morale}%</span></div>
+        </div>
+        <div style="margin-top:6px;">
+          <div class="bar-wrap"><div class="bar-fill bar-green" style="width:${s.morale}%"></div></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  const hireDiv = document.getElementById('staff-market');
+  const available = STAFF_POOL.filter(s => !G.staff.find(e => e.id === s.id) && G.level >= lvlReq(s.id));
+  if (available.length === 0) {
+    hireDiv.innerHTML = '<div style="color:var(--text-dim); font-size:0.8rem; padding:10px 0;">Tous les candidats ont été embauchés.</div>';
+  } else {
+    hireDiv.innerHTML = available.map(s => `
+      <div class="staff-card" style="display:flex; gap:12px; align-items:center;">
+        <div style="font-size:2rem;">${s.icon}</div>
+        <div style="flex:1;">
+          <div class="staff-name">${s.name}</div>
+          <div class="staff-role">${s.role}</div>
+          <div class="staff-stats">
+            <div class="staff-stat">Salaire: <span>${fmt(s.salary)}/j</span></div>
+            <div class="staff-stat">Compétence: <span>${'⭐'.repeat(s.skill)}</span></div>
+          </div>
+        </div>
+        <button class="btn btn-green" onclick="hireStaff('${s.id}')">Embaucher<br><small>${fmt(s.salary*3)}</small></button>
+      </div>
+    `).join('');
+  }
+}
+
+// V.0.2 — confirmation before firing
+function confirmFireStaff(idx) {
+  const emp = G.staff[idx];
+  askConfirm(
+    `Licencier ${emp.name} ?`,
+    `${emp.name} (${emp.role}) — ${fmt(emp.salary)}/jour.<br>Cette action est définitive.`,
+    () => fireStaff(idx), 'Licencier', 'btn-red'
+  );
+}
+
+function hireStaff(id) {
+  const c = STAFF_POOL.find(x => x.id === id);
+  if (!c || G.level < lvlReq(id)) return;
+  if (!spend(c.salary * 3, `Recrutement ${c.name}`)) return;
+  G.staff.push({ ...c });
+  addLog(`${c.name} (${c.role}) embauché — ${fmt(c.salary)}/jour`, 'good');
+  showNotif(`${c.name} rejoint l'équipe !`, 'good');
+  renderStaff(); updateHeader();
+}
+
+function fireStaff(idx) {
+  const emp = G.staff[idx];
+  G.staff.splice(idx, 1);
+  addLog(`${emp.name} licencié`, 'info');
+  renderStaff();
+  updateHeader();
+}
+
+// ═══════════════════════════════════════════════════════
+// MARKET  (V.0.2 — Tout vendre + tooltips)
+// ═══════════════════════════════════════════════════════
+function renderMarket() {
+  document.getElementById('market-day').textContent = G.day;
+
+  const items = [
+    { name: '🪨 Minerai brut', key: 'ore', qty: G.ore, unit: 'kg', tip: 'Minerai non raffiné. Prix bas mais volume élevé.' },
+    { name: '✨ Or pépites', key: 'gold', qty: G.goldGrams, unit: 'g', tip: 'Or extrait après raffinage. Bon ratio prix/poids.' },
+    { name: '🟨 Lingots d\'or', key: 'ingot', qty: G.ingots, unit: '', tip: 'Or fondu en lingots certifiés. Prix premium.' },
+  ];
+
+  document.getElementById('market-prices').innerHTML = items.map(it => {
+    const trend = G.priceTrend[it.key];
+    const trendHtml = trend > 0 ? `<span class="trend-up">▲ ${trend}%</span>` : trend < 0 ? `<span class="trend-dn">▼ ${Math.abs(trend)}%</span>` : `<span style="color:var(--text-dim)">—</span>`;
+    const price = G.prices[it.key];
+    const unit = it.key === 'ore' ? '$/kg' : it.key === 'gold' ? '$/g' : '$/lingot';
+    return `<div class="market-row">
+      <div class="market-item-name tooltip-wrap">${it.name}<span class="tt">${it.tip}</span></div>
+      <div class="market-qty">${fmtNum(it.qty)} ${it.unit}</div>
+      <div class="market-price">${fmt(price)} <span style="font-size:0.65rem; color:var(--text-dim)">${unit}</span></div>
+      <div class="market-trend">${trendHtml}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('sell-interface').innerHTML = `
+    <div class="card-row" style="margin-bottom:10px;">
+      <span class="lbl tooltip-wrap">Minerai brut (${fmtNum(G.ore)} kg dispo)<span class="tt">Prix actuel: ${fmt(G.prices.ore * (G.oreValue||1))}/kg (qualité ×${(G.oreValue||1).toFixed(1)})</span></span>
+      <span style="display:flex; gap:6px; align-items:center;">
+        <input type="number" id="sell-ore" value="${Math.floor(G.ore)}" min="0" max="${Math.floor(G.ore)}">
+        <button class="btn btn-gold" onclick="doSell('ore')">Vendre</button>
+      </span>
+    </div>
+    <div class="card-row" style="margin-bottom:10px;">
+      <span class="lbl tooltip-wrap">Or pépites (${fmtNum(G.goldGrams)} g dispo)<span class="tt">Prix actuel: ${fmt(G.prices.gold)}/g</span></span>
+      <span style="display:flex; gap:6px; align-items:center;">
+        <input type="number" id="sell-gold" value="${Math.floor(G.goldGrams)}" min="0" max="${Math.floor(G.goldGrams)}">
+        <button class="btn btn-gold" onclick="doSell('gold')">Vendre</button>
+      </span>
+    </div>
+    <div class="card-row">
+      <span class="lbl tooltip-wrap">Lingots d'or (${G.ingots} dispo)<span class="tt">Prix actuel: ${fmt(G.prices.ingot)}/lingot</span></span>
+      <span style="display:flex; gap:6px; align-items:center;">
+        <input type="number" id="sell-ingot" value="${G.ingots}" min="0" max="${G.ingots}">
+        <button class="btn btn-gold" onclick="doSell('ingot')">Vendre</button>
+      </span>
+    </div>
+    <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--rock-light); font-size:0.75rem; color:var(--text-dim);">
+      Valeur totale du stock estimée: <span style="color:var(--gold-light); font-weight:700;">${fmt(
+        G.ore * G.prices.ore * (G.oreValue||1) + G.goldGrams * G.prices.gold + G.ingots * G.prices.ingot
+      )}</span>
+    </div>
+  `;
+}
+
+// V.0.2 — Sell ALL button
+function sellAll() {
+  const q = { ore: Math.floor(G.ore), gold: Math.floor(G.goldGrams), ingot: G.ingots };
+  const r = {}; let total = 0;
+  Object.keys(q).forEach(k => { r[k] = q[k] > 0 ? computeSale(k, q[k]).revenue : 0; total += r[k]; });
+  if (total <= 0) { showNotif('Aucun stock à vendre !', 'bad'); return; }
+  askConfirm('⚡ Tout vendre ?',
+    `Vente de l'intégralité des stocks pour environ <strong style="color:var(--gold)">${fmt(total)}</strong> (les gros volumes font baisser les cours).<br><br>
+    • Minerai: ${fmtNum(q.ore)} kg — ${fmt(r.ore)}<br>• Or pépites: ${fmtNum(q.gold)} g — ${fmt(r.gold)}<br>• Lingots: ${q.ingot} — ${fmt(r.ingot)}`,
+    () => {
+      let revenue = 0;
+      if (q.ore > 0) { revenue += applySale('ore', q.ore); G.ore -= q.ore; }
+      if (q.gold > 0) { revenue += applySale('gold', q.gold); G.goldGrams -= q.gold; }
+      if (q.ingot > 0) { revenue += applySale('ingot', q.ingot); G.ingots = 0; }
+      earn(revenue, 'Vente totale des stocks'); G.stats.sales += revenue; G.stats.sellCount++;
+      addLog(`Vente totale: +${fmt(revenue)}`, 'gold'); showNotif(`+${fmt(revenue)} — tout vendu !`, 'gold');
+      renderMarket(); updateHeader();
+    }, 'Vendre tout', 'btn-gold');
+}
+
+function doSell(type) {
+  const qty = Math.floor(parseFloat(document.getElementById('sell-' + type).value) || 0);
+  if (qty <= 0) return;
+  const avail = type === 'ore' ? G.ore : type === 'gold' ? G.goldGrams : G.ingots;
+  if (qty > avail) { showNotif('Stock insuffisant !', 'bad'); return; }
+  if (type === 'ore') G.ore -= qty; else if (type === 'gold') G.goldGrams -= qty; else G.ingots -= qty;
+  const revenue = applySale(type, qty);
+  const label = type === 'ore' ? `Vente ${qty} kg minerai` : type === 'gold' ? `Vente ${qty} g d'or` : `Vente ${qty} lingot(s)`;
+  earn(revenue, label); G.stats.sales += revenue; G.stats.sellCount++;
+  addLog(`${label} → ${fmt(revenue)}`, 'gold'); showNotif(`+${fmt(revenue)} de vente !`, 'gold');
+  renderMarket(); updateHeader();
+}
+
+// ═══════════════════════════════════════════════════════
+// SITES
+// ═══════════════════════════════════════════════════════
+function renderSites() {
+  renderSitesFilter();
+  const div = document.getElementById('sites-list');
+  div.innerHTML = siteList().map((s, i, arr) => {
+    const owned = G.site && G.site.id === s.id;
+    const locked = G.level < lvlReq(s.id);
+    return siteHeader(s, i, arr) + `
+      <div class="site-card ${owned?'owned':''} ${locked?'locked':''}">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+          <div>
+            <div class="site-name">${s.icon} ${s.name}</div>
+            <div class="site-badges">${s.badges.map((b,i)=>`<span class="badge ${b}">${s.badgeLabels[i]}</span>`).join('')}</div>
+            <div style="font-size:0.78rem; color:var(--text-dim); margin-bottom:10px;">${s.desc}</div>
+            <div style="font-size:0.75rem; color:var(--text-dim);">
+              Richesse: ${'⭐'.repeat(s.richness)} &nbsp;|&nbsp; Ore/jour: ~${s.orePerDay} kg &nbsp;|&nbsp; Teneur: ${s.grade} g/kg &nbsp;|&nbsp; Minerai ×${s.oreValue} &nbsp;|&nbsp; Chance filon: ${Math.round(s.goldChance*100)}%${s.breakMult > 1 ? ' | ⚠️ Pannes ×' + s.breakMult : ''}${s.stormChance > 0.02 ? ' | ❄️ Intempéries fréquentes' : ''}
+            </div>
+          </div>
+          <div style="text-align:right; flex-shrink:0; padding-left:16px;">
+            <div style="font-size:0.72rem; color:var(--text-dim); margin-bottom:6px;">Achat: <span style="color:var(--gold-light); font-weight:700;">${fmt(s.buyPrice)}</span></div>
+            <div style="font-size:0.72rem; color:var(--text-dim); margin-bottom:10px;">Location: <span style="color:#7ec8e3; font-weight:700;">${fmt(s.rentPrice)}/jour</span></div>
+            ${owned ? '<span style="color:var(--green); font-size:0.78rem;">✅ Acquis</span><br><button class="btn btn-red" style="margin-top:8px;" onclick="confirmSellSite()">' + (G.site.rented ? 'Quitter' : 'Vendre') + '</button>' : locked ? `<span style="color:var(--text-dim); font-size:0.72rem;">🔒 Niveau ${lvlReq(s.id)} requis</span>` : `
+              <div style="display:flex; gap:6px; flex-direction:column;">
+                <button class="btn btn-gold" onclick="acquireSite('${s.id}', false)">Acheter</button>
+                <button class="btn" onclick="acquireSite('${s.id}', true)">Louer</button>
+              </div>`}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function acquireSite(id, rent) {
+  if (G.site) { showNotif("Vous gérez déjà un site. Vendez-le ou quittez-le d'abord.", 'bad'); return; }
+  const site = SITES.find(x => x.id === id);
+  if (!site) return;
+  if (G.level < lvlReq(id)) { showNotif('🔒 Niveau ' + lvlReq(id) + ' requis', 'bad'); return; }
+  if (rent) { if (G.cash < site.rentPrice * 3) { showNotif('Il faut 3 jours de loyer en caisse', 'bad'); return; } }
+  else if (!spend(site.buyPrice, `Achat site ${site.name}`)) return;
+  G.site = { ...site, rented: rent, depth: 0, depletion: 0 };
+  if (G.carry) { G.site.upgrades = G.carry; G.carry = null; addLog('🏗️ Une partie de vos améliorations a été transférée', 'info'); }
+  addLog(`Site "${site.name}" ${rent ? 'loué' : 'acheté'}`, 'good');
+  showNotif(`⛰️ Site "${site.name}" acquis !`, 'good');
+  renderSites(); renderMine(); updateHeader();
+}
+
+// ═══════════════════════════════════════════════════════
+// RESEARCH
+// ═══════════════════════════════════════════════════════
+function renderResearch() {
+  const div = document.getElementById('research-list');
+  div.innerHTML = RESEARCH_TREE.map(r => {
+    const done = G.researchDone.includes(r.id);
+    const inProgress = researchInProgress && researchInProgress.id === r.id;
+    return `
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+          <div>
+            <div class="card-title">${r.icon} ${r.name}</div>
+            <div style="font-size:0.78rem; color:var(--gold); margin-bottom:6px;">${r.effect}</div>
+            <div style="font-size:0.72rem; color:var(--text-dim);">Coût: ${fmt(r.cost)} — Durée: ${r.days} jours</div>
+          </div>
+          <div style="flex-shrink:0; padding-left:16px;">
+            ${done ? '<span style="color:var(--green);">✅ Complété</span>' :
+              inProgress ? `<span style="color:var(--amber);">⏳ ${researchInProgress.daysLeft} j restants</span>` :
+              `${G.level < lvlReq(r.id) ? '<span style="color:var(--text-dim); font-size:0.72rem;">🔒 Niveau '+lvlReq(r.id)+'</span>' : '<button class="btn btn-gold" onclick="startResearch(\'' + r.id + '\')">Rechercher</button>'}`}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function startResearch(id) {
+  if (researchInProgress) { showNotif('Recherche déjà en cours !', 'bad'); return; }
+  const r = RESEARCH_TREE.find(x => x.id === id);
+  if (!r || G.researchDone.includes(id) || G.level < lvlReq(id)) return;
+  if (!spend(r.cost, `Recherche: ${r.name}`)) return;
+  researchInProgress = { id: r.id, daysLeft: r.days };
+  addLog(`Recherche lancée: ${r.name}`, 'info');
+  showNotif(`Recherche: ${r.name} lancée`, 'good');
+  renderResearch();
+}
+
+// ═══════════════════════════════════════════════════════
+// FINANCES
+// ═══════════════════════════════════════════════════════
+function renderFinances() {
+  document.getElementById('fin-cash').textContent = fmt(G.cash);
+  document.getElementById('fin-revenue').textContent = fmt(G.totalRevenue);
+  document.getElementById('fin-expenses').textContent = fmt(G.totalExpenses);
+
+  const salaries = G.staff.reduce((a,b)=>a+b.salary,0);
+  const rents = G.equipment.filter(e=>e.rented).reduce((a,b)=>a+b.rentDay,0);
+  const siteRent = (G.site && G.site.rented) ? G.site.rentPrice : 0;
+  document.getElementById('fin-salaries').textContent = fmt(salaries);
+  document.getElementById('fin-rents').textContent = fmt(rents);
+  document.getElementById('fin-site-rent').textContent = fmt(siteRent);
+
+  const dailyNet = estimateDailyRevenue() - calcDailyCosts();
+  const el = document.getElementById('fin-profit');
+  el.textContent = fmt(dailyNet);
+  el.style.color = dailyNet >= 0 ? '#5ec97a' : '#e05555';
+
+  const txDiv = document.getElementById('transaction-log');
+  if (G.transactions.length === 0) {
+    txDiv.innerHTML = '<div style="color:var(--text-dim); font-size:0.78rem; padding:8px 0;">Aucune transaction.</div>';
+  } else {
+    txDiv.innerHTML = G.transactions.slice(0,50).map(t => `
+      <div style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--rock-light); font-size:0.75rem;">
+        <span style="color:var(--text-dim)">J${t.day}</span>
+        <span style="flex:1; padding:0 12px; color:var(--text);">${t.label}</span>
+        <span style="color:${t.amount>=0?'#5ec97a':'#e05555'}; font-weight:700;">${t.amount>=0?'+':''}${fmt(t.amount)}</span>
+      </div>`).join('');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// ADVANCE DAY  (V.0.2 — fix auto-extract guard + autosave)
+// ═══════════════════════════════════════════════════════
+function advanceDay() {
+  if (G.gameOver) return;
+  G.day++; G.alerts = []; G.manualDone = false; G.refinedToday = 0;
+  addLog(`─── Début Jour ${G.day} ───`, 'day');
+  G.equipment.forEach(e => { if (e.down > 0) e.down--; });
+
+  // 1. Charges (arriérés remboursés dès que possible)
+  if (G.debt > 0 && G.cash >= G.debt) { G.cash -= G.debt; addTransaction('Remboursement des arriérés', -G.debt); addLog(`Arriérés payés: ${fmt(G.debt)}`, 'info'); G.debt = 0; }
+  const salaries = G.staff.reduce((a,b) => a + b.salary, 0);
+  const rents = G.equipment.filter(e => e.rented).reduce((a,b) => a + b.rentDay, 0);
+  const siteRent = (G.site && G.site.rented) ? G.site.rentPrice : 0;
+  const totalCosts = salaries + rents + siteRent + maintenanceCost();
+  if (totalCosts > 0) {
+    if (G.cash >= totalCosts) {
+      G.cash -= totalCosts; G.unpaidDays = 0;
+      addTransaction('Dépenses journalières (salaires, loyers, entretien)', -totalCosts);
+      addLog(`Dépenses: ${fmt(totalCosts)} (salaires+loyers)`, 'info');
+    } else {
+      G.debt += totalCosts; G.unpaidDays++;
+      addLog('⚠️ TRÉSORERIE INSUFFISANTE — charges impayées (arriérés)', 'bad');
+      G.staff.forEach(x => { x.morale = Math.max(10, x.morale - 12); });
+    }
+  }
+  G.stats.streak = G.unpaidDays === 0 ? (G.stats.streak || 0) + 1 : 0;
+  if (G.debt > 0) G.alerts.push(`Arriérés: ${fmt(G.debt)} — faillite à 30 000 $ ou après 5 jours d'impayés`);
+
+  // Contrats : pénalité de 10 % si un contrat accepté expire
+  G.contracts = (G.contracts || []).filter(c => {
+    if (c.deadline >= G.day) return true;
+    if (c.accepted) { const pen = Math.min(G.cash, Math.round(contractReward(c) * 0.1)); if (pen > 0) { G.cash -= pen; addTransaction('Pénalité de contrat', -pen); }
+      addLog('📜 Contrat non honoré — pénalité ' + fmt(pen), 'bad'); G.alerts.push('Contrat expiré : pénalité ' + fmt(pen)); }
+    return false;
+  });
+  generateContracts();
+
+  // 2. Événements aléatoires
+  const ev = randomEvent();
+  if ((G.strike || 0) > 0) { ev.prodMult = 0; G.strike--; G.alerts.push("Grève en cours : aucune production aujourd'hui"); addLog("✊ Grève : production à l'arrêt", 'bad'); }
+
+  // 3. Extraction automatique
+  if (G.site) {
+    if (!getActiveExtractors().length) {
+      G.alerts.push('Aucun engin opérationnel (en panne, absent ou pas assez de mineurs) — extraction suspendue.');
+    } else {
+      const q = Math.round(calcOrePerDay() * ev.prodMult);
+      if (q > 0) {
+        addOre(q);
+        G.site.depth = Math.min(G.site.maxDepth, (G.site.depth||0) + Math.floor(Math.random()*2 + 1));
+        G.site.depletion = Math.min(100, (G.site.depletion||0) + 0.5 * q / G.site.orePerDay);
+        tryFindVein(1);
+        addLog(`Extraction automatique: +${q} kg`, 'good');
+        if (G.site.veinFound && Math.random() < 0.08) {
+          const g = Math.round((10 + Math.random()*20) * G.site.richness);
+          G.goldGrams += g; G.totalGold = (G.totalGold||0) + g;
+          addLog(`💰 Grosse pépite trouvée: +${g} g`, 'gold'); showNotif(`💰 Pépite: +${g} g`, 'gold');
+        }
+      } else if (G.site.depletion >= 100) { G.alerts.push('Gisement épuisé — changez de site.'); }
+      if (G.site.depletion >= 70 && G.site.depletion < 100) {
+        G.alerts.push(`Gisement à ${Math.round(G.site.depletion)} % — pensez à changer de site (Prospection dans Sites).`);
+        if (!G.site.warned) { G.site.warned = true; showNotif('⚠️ Gisement épuisé à 70 % : prévoyez un nouveau site !', 'bad'); addLog('⚠️ Gisement à 70 % : prévoyez un nouveau site', 'bad'); }
+      }
+    }
+  }
+
+  // 4. Recherche
+  if (researchInProgress) {
+    researchInProgress.daysLeft--;
+    if (researchInProgress.daysLeft <= 0) {
+      const r = RESEARCH_TREE.find(x => x.id === researchInProgress.id);
+      if (r) { r.apply(); G.researchDone.push(r.id); showNotif(`✅ Recherche complète: ${r.name}`, 'good'); addLog(`Recherche complète: ${r.name}`, 'good'); }
+      researchInProgress = null;
+    }
+  }
+
+  // 5. Marché
+  fluctuateMarket();
+
+  // 6. Moral (retour vers 80 si les salaires sont payés) + démissions
+  G.staff.forEach(x => {
+    const pull = G.unpaidDays === 0 ? Math.round((80 - x.morale) * 0.05) : 0;
+    x.morale = Math.max(10, Math.min(100, x.morale + pull + Math.floor(Math.random()*3) - 1));
+  });
+  G.staff = G.staff.filter(x => {
+    if (x.morale < 30 && Math.random() < 0.3) { addLog(`${x.name} démissionne (moral trop bas) !`, 'bad'); G.alerts.push(`${x.name} a démissionné`); return false; }
+    return true;
+  });
+
+  if (G.staff.length >= 3 && avgMorale() < 40 && !(G.strike > 0) && Math.random() < 0.2) { G.strike = 2; addLog("✊ Les employés se mettent en grève (moral trop bas) !", 'bad'); showNotif('✊ Grève !', 'bad'); }
+
+  // 7. Faillite
+  if (G.debt >= 30000 || G.unpaidDays >= 5) { triggerGameOver(); return; }
+
+  G.history.push({ d: G.day, rev: G.stats.sales - (G.histPrev || 0), cost: totalCosts, gold: G.prices.gold });
+  G.histPrev = G.stats.sales; if (G.history.length > 90) G.history.shift();
+  saveGame();
+  updateHeader();
+  const activePanel = document.querySelector('.panel.active');
+  if (activePanel) refreshPanel(activePanel.id.replace('panel-',''));
+}
+
+function randomEvent() {
+  const ev = { prodMult: 1 };
+  const roll = Math.random();
+  const breakChance = 0.05 * Math.max(0.3, 1 - 0.12 * upLvl('sec')) * (G.site ? (G.site.breakMult || 1) : 1) * (1 - G.research.equipEfficiency) * (G.staff.some(x => x.role === 'Mécanicien') ? 0.6 : 1);
+  if (roll < breakChance && G.equipment.length > 0) {
+    const eq = G.equipment[Math.floor(Math.random() * G.equipment.length)];
+    const cost = Math.floor(eq.buyPrice * 0.05 + 500);
+    if (G.insured) { eq.down = 1; addLog('🛡️ Assurance : réparation prise en charge', 'good'); }
+    else if (G.cash >= cost) { G.cash -= cost; addTransaction(`Réparation ${eq.name}`, -cost); eq.down = 1; }
+    else { eq.down = 3; }   // pas de quoi payer : engin à l'arrêt 3 jours
+    G.alerts.push(`Panne: ${eq.name} — ${eq.down === 1 ? 'réparé (1 jour d\'arrêt)' : 'fonds insuffisants, arrêt 3 jours'}`);
+    addLog(`🔧 Panne: ${eq.name} — ${fmt(cost)}`, 'bad'); showNotif(`🔧 Panne: ${eq.name}`, 'bad');
+  } else if (G.site && roll < breakChance + (G.site.stormChance || 0.02)) {
+    ev.prodMult = 0.5;
+    addLog("🌧️ Intempéries: production divisée par deux aujourd'hui", 'bad'); G.alerts.push('Intempéries: production réduite de moitié');
+  } else if (roll < 0.09) {
+    G.prices.gold = Math.min(Math.round(BASE_PRICES.gold * 1.6), Math.round(G.prices.gold * 1.08));
+    addLog("📰 Hausse du cours de l'or (+8 %)", 'gold'); showNotif("📰 Cours de l'or en hausse !", 'gold');
+  } else if (roll < 0.11) {
+    G.prices.gold = Math.max(Math.round(BASE_PRICES.gold * 0.6), Math.round(G.prices.gold * 0.93));
+    addLog("📉 Baisse du cours de l'or (-7 %)", 'bad');
+  } else if (roll < 0.12 && G.staff.length > 0) {
+    const lucky = G.staff[Math.floor(Math.random() * G.staff.length)];
+    lucky.morale = Math.min(100, lucky.morale + 15);
+    addLog(`🌟 ${lucky.name} très motivé aujourd'hui !`, 'good');
+  }
+  return ev;
+}
+
+function fluctuateMarket() {
+  ['ore','gold','ingot'].forEach(k => {
+    const old = G.prices[k], b = BASE_PRICES[k];
+    let p = old * (1 + (Math.random() - 0.5) * 0.06);
+    p += (b - p) * 0.08;                       // retour vers le cours de base
+    G.prices[k] = Math.round(Math.min(b * 1.6, Math.max(b * 0.6, p)));
+    G.priceTrend[k] = Math.round((G.prices[k] / old - 1) * 1000) / 10;
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// MENU & PAUSE SYSTEM
+// ═══════════════════════════════════════════════════════
+let sessionStartTime = null;
+
+function initializeMenu() {
+  const hasSave = getRawSave();
+  let save = null;
+  try { save = hasSave ? JSON.parse(hasSave) : null; } catch(e) { console.warn('Sauvegarde illisible'); }
+  
+  if (save) {
+    const saveDate = new Date(save.savedAt);
+    const saveTimeStr = saveDate.toLocaleString('fr-FR');
+    
+    // Afficher les infos de sauvegarde
+    document.getElementById('btn-continue').style.display = 'block';
+    document.getElementById('btn-start').style.display = 'none';
+    document.getElementById('btn-new-game').style.display = 'block';
+    document.getElementById('save-info').style.display = 'block';
+    document.getElementById('save-day').textContent = save.G.day;
+    document.getElementById('save-cash').textContent = '$' + Math.round(save.G.cash).toLocaleString('fr-FR');
+    document.getElementById('save-time').textContent = saveTimeStr;
+  } else {
+    document.getElementById('btn-continue').style.display = 'none';
+    document.getElementById('btn-start').style.display = 'block';
+    document.getElementById('btn-new-game').style.display = 'none';
+    document.getElementById('save-info').style.display = 'none';
+  }
+}
+
+function startNewGame() {
+  if (!AUTH) { openAuth(); return; }   // compte obligatoire
+  if (getRawSave()) {
+    confirmNewGame();
+  } else {
+    launchGame(true);
+  }
+}
+
+function confirmNewGame() {
+  if (!AUTH) { openAuth(); return; }   // compte obligatoire
+  askConfirm(
+    '⚠️ Nouvelle aventure',
+    'Une partie est déjà en cours. Commencer une nouvelle aventure supprimera définitivement votre progression actuelle.<br><br><strong>Êtes-vous sûr(e) ?</strong>',
+    () => {
+      clearSave();
+      launchGame(true);
+    },
+    'Confirmer',
+    'btn-red'
+  );
+}
+
+function resumeGame() {
+  if (!AUTH) { openAuth(); return; }   // compte obligatoire
+  launchGame(false);
+}
+
+function launchGame(isNewGame) {
+  if (!isNewGame && !loadGame()) isNewGame = true;
+  if (isNewGame) { clearSave(); resetGame(); }
+  document.getElementById('log-entries').innerHTML = '';
+  document.getElementById('btn-advance').disabled = false;
+  sessionStartTime = Date.now();
+  document.getElementById('intro-overlay').classList.add('hidden');
+  setTimeout(() => { if (gameRunning) document.getElementById('intro-overlay').style.display = 'none'; }, 800);
+  document.getElementById('header').style.display = 'flex';
+  document.getElementById('game-wrapper').style.display = 'grid';
+  gameRunning = true;
+  if (isNewGame) {
+    addLog('⛰️ Bienvenue dans AURUM. Commencez par acquérir un site minier.', 'day');
+    addLog('💰 Capital de démarrage: $50,000', 'gold');
+  } else {
+    addLog('💾 Partie chargée depuis la sauvegarde.', 'gold'); showNotif('Partie chargée !', 'good');
+  }
+  updateHeader(); renderDashboard(); renderEquipment(); renderStaff(); renderSites(); renderResearch(); renderMarket(); renderMine(); renderProcessing();
+  if (isNewGame && !META.tuto) startTutorial();
+}
+
+function openPauseMenu() {
+  document.getElementById('pause-menu').classList.add('open');
+  updatePauseStats();
+}
+
+function closePauseMenu() {
+  document.getElementById('pause-menu').classList.remove('open');
+}
+
+function resumePause() {
+  closePauseMenu();
+}
+
+function updatePauseStats() {
+  document.getElementById('pause-day').textContent = G.day;
+  document.getElementById('pause-cash').textContent = '$' + Math.round(G.cash).toLocaleString('fr-FR');
+  
+  if (sessionStartTime) {
+    const elapsed = Math.floor((Date.now() - sessionStartTime) / 60000);
+    document.getElementById('pause-session').textContent = elapsed + ' min';
+  }
+  
+  document.getElementById('pause-gold-total').textContent = Math.round(G.totalGold||0) + ' g';
+}
+
+function manualSave() {
+  saveGame();
+  showNotif('✅ Partie sauvegardée manuellement !', 'good');
+  addLog('💾 Sauvegarde manuelle effectuée.', 'info');
+}
+
+function returnToMenu() {
+  askConfirm('🏠 Retour au menu', 'Votre progression sera sauvegardée.<br><br>Retourner au menu principal ?',
+    () => { saveGame(); exitToMenu(); }, 'Confirmer', 'btn-gold');
+}
+
+function showSaveIndicator() {
+  const indicator = document.getElementById('save-indicator');
+  indicator.classList.add('saving');
+  setTimeout(() => indicator.classList.remove('saving'), 1500);
+}
+
+// ═══════════════════════════════════════════════════════
+// KEYBOARD SHORTCUTS  (V.0.2 + PAUSE)
+// ═══════════════════════════════════════════════════════
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (document.getElementById('modal').classList.contains('open')) return;
+  if (!gameRunning) return;   // évite d'avancer le jeu / d'écraser la sauvegarde depuis le menu
+  const paused = document.getElementById('pause-menu').classList.contains('open');
+  if (e.code === 'Escape') { paused ? resumePause() : openPauseMenu(); return; }
+  if (paused) return;
+  if (e.code === 'Space') { e.preventDefault(); const btn = document.getElementById('btn-advance'); if (!btn.disabled) advanceDay(); }
+  if (e.key === 's' || e.key === 'S') manualSave();
+});
+
+// ═══════════════════════════════════════════════════════
+// INIT  (V.0.2 + MENU SYSTEM)
+// ═══════════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  initializeMenu();
+});
+
+// Initial render
+updateHeader();
+
+
+</script>
+</body>
+</html>
