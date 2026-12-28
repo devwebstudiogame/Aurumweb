@@ -835,6 +835,8 @@ input[type="number"]:focus { outline: none; border-color: var(--gold-dark); }
 }
 
 </style>
+<!-- URL de l'API de comptes (ex. https://api.mondomaine.fr). VIDE = MODE LOCAL : comptes et sauvegardes enregistrés sur l'appareil, sans serveur -->
+<meta name="aurum-api-base" content="">
 </head>
 <body>
 
@@ -1830,7 +1832,7 @@ function renderStats() {
 // COMPTE : CONNEXION / INSCRIPTION (e-mail + mot de passe)
 // ═══════════════════════════════════════════════════════
 const AUTH_CONFIG = {
-  base: '',                                   // URL de l'API (vide = même domaine que le jeu), ex. 'https://api.mondomaine.fr'
+  base: ((document.querySelector('meta[name="aurum-api-base"]') || {}).content || '').replace(/\/+$/, ''),                                   // URL de l'API ; vide = MODE LOCAL (comptes enregistrés sur l'appareil, sans serveur), ex. 'https://api.mondomaine.fr'
   save: '/api/save', register: '/api/auth/register', login: '/api/auth/login', forgot: '/api/auth/forgot-password', deleteAccount: '/api/account',
   minAge: 15, minPassword: 10, termsVersion: '2026-12-27',
   legal: { privacy: 'confidentialite.html', terms: 'conditions.html', deletion: 'suppression-donnees.html' }   // préfixer par l'URL du site officiel si besoin
@@ -1848,7 +1850,7 @@ function closeAuth() { document.getElementById('auth-overlay').style.display = '
 function setAuthMode(m) { authMode = m; renderAuth(); }
 function updateAuthStatus() {
   const e = document.getElementById('auth-status'); if (!e) return;
-  e.textContent = AUTH ? '👤 Connecté : ' + AUTH.email + (cloudState ? ' — ' + cloudState : '') : '🔒 Connexion requise pour jouer.';
+  e.textContent = AUTH ? '👤 Connecté : ' + AUTH.email + (isLocalMode() ? ' — 💾 sauvegarde sur cet appareil' : (cloudState ? ' — ' + cloudState : '')) : '🔒 Connexion requise pour jouer.';
   document.getElementById('btn-account').textContent = AUTH ? '👤 Mon compte' : '👤 Compte / Connexion';
 }
 function authClear() { AUTH = null; try { localStorage.removeItem(AUTH_KEY); } catch (e) {} }
@@ -1867,15 +1869,15 @@ function renderAuth() {
   if (authMode === 'account') {
     title.textContent = 'Mon compte';
     body.innerHTML = `<p style="font-size:0.85rem;">Connecté en tant que <strong>${AUTH.email.replace(/</g, '&lt;')}</strong>.</p>
-      <p style="font-size:0.74rem; color:var(--text-dim);">Votre partie est sauvegardée automatiquement en ligne et sur cet appareil : chaque compte a sa propre sauvegarde.</p>
+      <p style="font-size:0.74rem; color:var(--text-dim);">${isLocalMode() ? 'Votre partie est sauvegardée automatiquement sur cet appareil : chaque compte a sa propre sauvegarde.' : 'Votre partie est sauvegardée automatiquement en ligne et sur cet appareil : chaque compte a sa propre sauvegarde.'}</p>
       <button class="btn btn-gold" onclick="authLogout()">Se déconnecter</button>
       <h3 style="color:#e05555; margin-top:18px;">Supprimer mon compte</h3>
-      <p style="font-size:0.74rem; color:var(--text-dim);">Action irréversible : votre compte, votre sauvegarde en ligne et la sauvegarde de ce compte sur cet appareil sont supprimés. ${legalLink('deletion', 'En savoir plus')}</p>
+      <p style="font-size:0.74rem; color:var(--text-dim);">Action irréversible : votre compte et sa sauvegarde sont supprimés${isLocalMode() ? '' : ' (en ligne et sur cet appareil)'}. ${legalLink('deletion', 'En savoir plus')}</p>
       <label for="au-delpwd">Mot de passe (confirmation)</label><input id="au-delpwd" type="password" autocomplete="current-password" data-pwd>
       <button class="btn btn-red" style="margin-top:8px;" onclick="authDelete()">Supprimer définitivement mon compte</button>`;
   } else if (authMode === 'forgot') {
     title.textContent = 'Mot de passe oublié';
-    body.innerHTML = `<form onsubmit="submitAuth(event)">${email}<button class="btn btn-gold" style="margin-top:12px;" type="submit">Envoyer le lien de réinitialisation</button></form>
+    body.innerHTML = `${isLocalMode() ? '<p style="font-size:0.78rem;">Sans serveur, aucun e-mail ne peut être envoyé. Si vous avez oublié votre mot de passe, vous pouvez supprimer ce compte local (la partie associée sera perdue) puis en recréer un.</p>' : ''}<form onsubmit="submitAuth(event)">${email}<button class="btn btn-gold" style="margin-top:12px;" type="submit">${isLocalMode() ? 'Supprimer ce compte local' : 'Envoyer le lien de réinitialisation'}</button></form>
       <p><a href="#" onclick="setAuthMode('login'); return false;">← Retour à la connexion</a></p>`;
   } else if (authMode === 'register') {
     title.textContent = 'Créer un compte';
@@ -1892,17 +1894,25 @@ function renderAuth() {
       <label for="au-pwd">Mot de passe</label><input id="au-pwd" type="password" autocomplete="current-password" data-pwd required>${show}
       <button class="btn btn-gold" type="submit">Se connecter</button></form>
       <p style="font-size:0.8rem;"><a href="#" onclick="setAuthMode('forgot'); return false;">Mot de passe oublié ?</a></p>
-      <p style="font-size:0.74rem; color:var(--text-dim);">Un compte est nécessaire pour jouer : il permet de sauvegarder votre partie en ligne (chaque joueur a sa propre sauvegarde).</p>`;
+      <p style="font-size:0.74rem; color:var(--text-dim);">${isLocalMode() ? 'Un compte est nécessaire pour jouer : il crée votre sauvegarde personnelle, enregistrée sur cet appareil.' : 'Un compte est nécessaire pour jouer : il permet de sauvegarder votre partie en ligne (chaque joueur a sa propre sauvegarde).'}</p>`;
   }
   authMsg('');
+}
+function authErrText(r) {
+  const m = r.data && (r.data.message || r.data.error); if (m) return String(m);
+  if (r.status === 401) return 'E-mail ou mot de passe incorrect.';
+  if (r.status === 404 || r.status === 405) return `Le serveur de comptes ne répond pas correctement (code ${r.status}) : l'adresse de l'API est probablement mal configurée. Appel vers : ${r.url}`;
+  if (r.status === 409) return 'Un compte existe déjà avec cette adresse e-mail.';
+  if (r.status === 429) return 'Trop de tentatives, réessayez dans quelques minutes.';
+  return 'Une erreur est survenue (code ' + r.status + ').';
 }
 async function authFetch(path, method, body, token) {
   const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 12000);
   try {
     const r = await fetch(AUTH_CONFIG.base + path, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}), body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal });
     let data = {}; try { data = await r.json(); } catch (e) {}
-    return { ok: r.ok, status: r.status, data };
-  } catch (e) { return { ok: false, status: 0, data: { message: 'Serveur inaccessible. Vérifiez votre connexion et réessayez.' } }; }
+    return { ok: r.ok, status: r.status, data, url: AUTH_CONFIG.base + path };
+  } catch (e) { return { ok: false, status: 0, url: AUTH_CONFIG.base + path, data: { message: 'Serveur inaccessible (réseau, adresse de l\'API ou CORS). Appel vers : ' + AUTH_CONFIG.base + path } }; }
   finally { clearTimeout(t); }
 }
 async function submitAuth(ev) {
@@ -1910,6 +1920,11 @@ async function submitAuth(ev) {
   const v = id => ((document.getElementById(id) || {}).value || ''), c = id => !!(document.getElementById(id) || {}).checked;
   const email = v('au-email').trim().toLowerCase(), pwd = v('au-pwd');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return authMsg('Adresse e-mail invalide.');
+  if (authMode === 'forgot' && isLocalMode()) {
+    if (!accounts()[email]) return authMsg('Aucun compte local avec cette adresse sur cet appareil.');
+    if (!window.confirm('Supprimer ce compte local et sa partie ? Action irréversible.')) return;
+    removeAccountData(email); return authMsg('Compte supprimé. Vous pouvez en créer un nouveau avec la même adresse.', true);
+  }
   if (authMode === 'forgot') {
     await authFetch(AUTH_CONFIG.forgot, 'POST', { email });
     return authMsg("Si un compte existe pour cette adresse, un e-mail de réinitialisation vient d'être envoyé.", true);   // même réponse dans tous les cas
@@ -1923,8 +1938,8 @@ async function submitAuth(ev) {
     payload = { email, password: pwd, acceptedTerms: true, acceptedPrivacy: true, ageConfirmed: true, termsVersion: AUTH_CONFIG.termsVersion };
   } else if (!pwd) return authMsg('Saisissez votre mot de passe.');
   authMsg('Veuillez patienter…', true);
-  const r = await authFetch(authMode === 'register' ? AUTH_CONFIG.register : AUTH_CONFIG.login, 'POST', payload);
-  if (!r.ok || !r.data.token) return authMsg(r.data.message || r.data.error || (r.status === 401 ? 'E-mail ou mot de passe incorrect.' : 'Une erreur est survenue (code ' + r.status + ').'));
+  const r = isLocalMode() ? await localAuth(authMode, payload) : await authFetch(authMode === 'register' ? AUTH_CONFIG.register : AUTH_CONFIG.login, 'POST', payload);
+  if (!r.ok || !r.data.token) return authMsg(authErrText(r));
   AUTH = { token: r.data.token, email: (r.data.user && r.data.user.email) || email, at: Date.now() };
   try { localStorage.setItem(AUTH_KEY, JSON.stringify(AUTH)); } catch (e) {}
   switchAccountData(); await cloudPull();
@@ -1935,8 +1950,8 @@ async function authDelete() {
   const pwd = (document.getElementById('au-delpwd') || {}).value;
   if (!pwd) return authMsg('Saisissez votre mot de passe pour confirmer.');
   if (!window.confirm('Supprimer définitivement votre compte ? Cette action est irréversible.')) return;
-  const r = await authFetch(AUTH_CONFIG.deleteAccount, 'DELETE', { password: pwd }, AUTH && AUTH.token);
-  if (!r.ok) return authMsg(r.data.message || 'Suppression impossible (code ' + r.status + ').');
+  const r = isLocalMode() ? await localDelete(AUTH.email, pwd) : await authFetch(AUTH_CONFIG.deleteAccount, 'DELETE', { password: pwd }, AUTH && AUTH.token);
+  if (!r.ok) return authMsg(authErrText(r));
   try { localStorage.removeItem(saveKey()); localStorage.removeItem(metaKey()); } catch (e) {}
   authClear(); cloudState = ''; switchAccountData(); authMode = 'login'; renderAuth(); authMsg('Votre compte a été supprimé.', true); initializeMenu();
 }
@@ -1946,9 +1961,9 @@ function cloudPayload() {
   let sv = null; try { sv = JSON.parse(localStorage.getItem(saveKey()) || 'null'); } catch (e) {}
   return Object.assign({ savedAt: 0 }, sv || {}, { meta: META });
 }
-function cloudPushSoon() { if (!AUTH) return; clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudPush, 3000); }
+function cloudPushSoon() { if (!AUTH || isLocalMode()) return; clearTimeout(cloudTimer); cloudTimer = setTimeout(cloudPush, 3000); }
 async function cloudPush() {
-  if (!AUTH) return false;
+  if (!AUTH || isLocalMode()) return false;
   const r = await authFetch(AUTH_CONFIG.save, 'PUT', { save: cloudPayload() }, AUTH.token);
   if (r.status === 401) { authClear(); cloudState = ''; showNotif('Session expirée : reconnectez-vous depuis le menu', 'bad'); updateAuthStatus(); return false; }
   cloudState = r.ok ? '☁️ sauvegarde en ligne à jour' : '⚠️ sauvegarde en ligne impossible (partie conservée sur cet appareil)';
@@ -1956,7 +1971,7 @@ async function cloudPush() {
   updateAuthStatus(); return r.ok;
 }
 async function cloudPull() {   // la sauvegarde la plus récente (appareil ou serveur) est conservée
-  if (!AUTH) return false;
+  if (!AUTH || isLocalMode()) return false;
   const r = await authFetch(AUTH_CONFIG.save, 'GET', null, AUTH.token);
   if (r.status === 401) { authClear(); return false; }
   if (!r.ok) { cloudState = '⚠️ sauvegarde en ligne indisponible'; return false; }
@@ -1965,6 +1980,41 @@ async function cloudPull() {   // la sauvegarde la plus récente (appareil ou se
   if (srv.G && (srv.savedAt || 0) > loc) localStorage.setItem(saveKey(), JSON.stringify({ G: srv.G, researchInProgress: srv.researchInProgress || null, savedAt: srv.savedAt }));
   if (srv.meta && (srv.savedAt || 0) >= loc) { localStorage.setItem(metaKey(), JSON.stringify(srv.meta)); switchAccountData(); }
   cloudState = '☁️ sauvegarde en ligne à jour'; return true;
+}
+// ── Mode local (sans serveur) : comptes enregistrés dans le navigateur, mot de passe haché (PBKDF2) ──
+function isLocalMode() { return !AUTH_CONFIG.base; }
+const ACC_KEY = 'aurum_accounts_v1';
+function accounts() { try { return JSON.parse(localStorage.getItem(ACC_KEY) || '{}'); } catch (e) { return {}; } }
+function saveAccounts(a) { localStorage.setItem(ACC_KEY, JSON.stringify(a)); }
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+async function pbkdf2(pwd, saltB64, iter) {
+  const salt = Uint8Array.from(atob(saltB64), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pwd), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, key, 256));
+}
+async function localAuth(mode, p) {
+  if (!(window.crypto && crypto.subtle)) return { ok: false, status: 0, data: { message: "Ce navigateur ne permet pas de créer un compte local (contexte non sécurisé). Ouvrez le jeu en https:// ou depuis localhost." } };
+  const acc = accounts(), email = p.email;
+  if (mode === 'register') {
+    if (acc[email]) return { ok: false, status: 409, data: {} };
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16))), iter = 150000;
+    acc[email] = { salt, iter, hash: await pbkdf2(p.password, salt, iter), createdAt: Date.now(), consent: { terms: true, privacy: true, ageConfirmed: true, version: p.termsVersion, at: Date.now() } };
+    saveAccounts(acc);
+  } else {
+    const a = acc[email];
+    if (!a || (await pbkdf2(p.password, a.salt, a.iter)) !== a.hash) return { ok: false, status: 401, data: {} };
+  }
+  return { ok: true, status: 200, data: { token: b64(crypto.getRandomValues(new Uint8Array(24))), user: { email } } };
+}
+function removeAccountData(email) {
+  const acc = accounts(); delete acc[email]; saveAccounts(acc);
+  try { localStorage.removeItem(SAVE_BASE + ':' + email); localStorage.removeItem(META_BASE + ':' + email); } catch (e) {}
+}
+async function localDelete(email, pwd) {
+  const a = accounts()[email];
+  if (!a || (await pbkdf2(pwd, a.salt, a.iter)) !== a.hash) return { ok: false, status: 401, data: { message: 'Mot de passe incorrect.' } };
+  const acc = accounts(); delete acc[email]; saveAccounts(acc);
+  return { ok: true, status: 200, data: {} };
 }
 const _initMenuBase = initializeMenu;
 initializeMenu = function () {
